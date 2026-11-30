@@ -332,3 +332,12 @@ body.manual-replay-fullscreen-fallback .chart-wrap { position: fixed; inset: 0; 
 
 .manual-path-line { fill: none; stroke: #2f6bff; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .manual-drawing.path .manual-drawing-handle { fill: var(--surface); stroke: #2f6bff; cursor: crosshair; }
+
+/* NathauxFX replay indicator controls */
+.replay-indicator-controls { display:flex; align-items:center; gap:7px; min-width:0; margin-left:auto; }
+.indicator-toggle { min-height:30px; padding:5px 10px; border:1px solid var(--border); border-radius:7px; background:var(--surface-soft); color:var(--muted); font-size:11px; font-weight:750; white-space:nowrap; }
+.indicator-toggle.is-on { border-color:color-mix(in srgb, var(--green) 55%, var(--border)); color:var(--green); background:color-mix(in srgb, var(--green) 10%, var(--surface)); }
+.indicator-rr-label { display:flex; align-items:center; color:var(--muted); font-size:11px; }
+.replay-indicator-controls select { width:68px; min-height:30px; padding:4px 22px 4px 7px; font-size:11px; }
+.indicator-status { max-width:230px; overflow:hidden; color:var(--muted); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:900px) { .replay-indicator-controls { order:10; width:100%; margin:4px 0 0; } .indicator-status { max-width:none; } }

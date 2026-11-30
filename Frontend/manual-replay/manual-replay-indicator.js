@@ -1,0 +1,194 @@
+(() => {
+  'use strict';
+
+  const DEFAULTS = Object.freeze({ rr: 2, pivotBars: 2, setupWindow: 4 });
+  const toTime = (value) => {
+    if (typeof value === 'number' && Number.isFinite(value)) return Math.floor(value > 1e10 ? value / 1000 : value);
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : null;
+  };
+  const candleOf = (raw) => {
+    const candle = {
+      time: toTime(raw?.timestamp ?? raw?.time),
+      open: Number(raw?.open), high: Number(raw?.high),
+      low: Number(raw?.low), close: Number(raw?.close),
+    };
+    return Object.values(candle).every(Number.isFinite) && candle.high >= candle.low ? candle : null;
+  };
+  const bodyEngulfs = (previous, current, side) => {
+    if (side === 'BUY') return previous.close < previous.open &&
+      current.close > current.open && current.open <= previous.close &&
+      current.close >= previous.open;
+    return previous.close > previous.open &&
+      current.close < current.open && current.open >= previous.close &&
+      current.close <= previous.open;
+  };
+
+  function create(options = {}) {
+    const config = { ...DEFAULTS, ...options };
+    const state = {
+      candles: [], markers: [], trades: [], setup: null,
+      swingHigh: null, swingLow: null, lastSignal: null,
+      equityR: 0, peakR: 0, maxDrawdownR: 0,
+    };
+
+    function reset() {
+      state.candles = []; state.markers = []; state.trades = [];
+      state.setup = null; state.swingHigh = null; state.swingLow = null;
+      state.lastSignal = null; state.equityR = 0; state.peakR = 0; state.maxDrawdownR = 0;
+    }
+
+    function marker(candle, position, color, shape, text) {
+      state.markers.push({ time: candle.time, position, color, shape, text, size: 1 });
+    }
+
+    function updatePivots(index) {
+      const right = Math.max(1, Number(config.pivotBars) || 2);
+      const pivotIndex = index - right;
+      if (pivotIndex < right) return;
+      const pivot = state.candles[pivotIndex];
+      const left = state.candles.slice(pivotIndex - right, pivotIndex);
+      const rightBars = state.candles.slice(pivotIndex + 1, pivotIndex + right + 1);
+      if (left.every((bar) => pivot.high > bar.high) && rightBars.every((bar) => pivot.high > bar.high)) {
+        state.swingHigh = { price: pivot.high, index: pivotIndex };
+      }
+      if (left.every((bar) => pivot.low < bar.low) && rightBars.every((bar) => pivot.low < bar.low)) {
+        state.swingLow = { price: pivot.low, index: pivotIndex };
+      }
+    }
+
+    function resolveTrades(candle, index) {
+      for (const trade of state.trades) {
+        if (trade.result || index <= trade.entryIndex) continue;
+        const stopHit = trade.side === 'BUY' ? candle.low <= trade.sl : candle.high >= trade.sl;
+        const targetHit = trade.side === 'BUY' ? candle.high >= trade.tp : candle.low <= trade.tp;
+        if (stopHit && targetHit) {
+          trade.result = 'AMBIGUOUS';
+          continue;
+        }
+        if (stopHit || targetHit) {
+          trade.result = targetHit ? 'WIN' : 'LOSS';
+          trade.exitIndex = index;
+          trade.r = targetHit ? trade.rr : -1;
+          state.equityR += trade.r;
+          state.peakR = Math.max(state.peakR, state.equityR);
+          state.maxDrawdownR = Math.max(state.maxDrawdownR, state.peakR - state.equityR);
+        }
+      }
+    }
+
+    function process(raw) {
+      const candle = candleOf(raw);
+      if (!candle) return;
+      const index = state.candles.length;
+      const previous = state.candles[index - 1];
+      state.candles.push(candle);
+      resolveTrades(candle, index);
+      updatePivots(index);
+
+      if (state.setup) {
+        const setup = state.setup;
+        setup.extreme = setup.side === 'BUY'
+          ? Math.min(setup.extreme, candle.low)
+          : Math.max(setup.extreme, candle.high);
+        if (index - setup.sweepIndex > config.setupWindow) {
+          state.setup = null;
+        } else if (!setup.fvgIndex && index > setup.sweepIndex && index >= 2) {
+          const twoBack = state.candles[index - 2];
+          const gapFound = setup.side === 'BUY' ? candle.low > twoBack.high : candle.high < twoBack.low;
+          if (gapFound) {
+            setup.fvgIndex = index;
+            setup.fvg = setup.side === 'BUY'
+              ? { low: twoBack.high, high: candle.low }
+              : { low: candle.high, high: twoBack.low };
+          }
+        } else if (setup.fvgIndex != null && index > setup.fvgIndex && previous &&
+          index - setup.fvgIndex <= config.setupWindow && bodyEngulfs(previous, candle, setup.side)) {
+          const entry = candle.close;
+          const stop = setup.side === 'BUY' ? setup.extreme : setup.extreme;
+          const risk = Math.abs(entry - stop);
+          if (risk > 0) {
+            const rr = Math.max(0.5, Number(config.rr) || DEFAULTS.rr);
+            const target = setup.side === 'BUY' ? entry + risk * rr : entry - risk * rr;
+            const trade = {
+              id: state.trades.length + 1, side: setup.side, entry, sl: stop, tp: target,
+              rr, risk, entryIndex: index, entryTime: candle.time, result: null, r: null,
+              sweepPrice: setup.sweepPrice, fvg: setup.fvg,
+            };
+            state.trades.push(trade);
+            marker(candle, setup.side === 'BUY' ? 'belowBar' : 'aboveBar',
+              setup.side === 'BUY' ? '#18b994' : '#ef5350',
+              setup.side === 'BUY' ? 'arrowUp' : 'arrowDown',
+              setup.side === 'BUY' ? 'BUY' : 'SELL');
+            state.lastSignal = trade;
+          }
+          state.setup = null;
+        }
+      }
+
+      const hasOpenTrade = state.trades.some((trade) => !trade.result);
+      if (!state.setup && !hasOpenTrade && previous) {
+        const low = state.swingLow;
+        const high = state.swingHigh;
+        if (low && index > low.index && candle.low < low.price && candle.close > low.price) {
+          state.setup = { side: 'BUY', sweepIndex: index, sweepPrice: low.price, extreme: candle.low, fvgIndex: null };
+          marker(candle, 'belowBar', '#d6a84b', 'circle', 'SWEEP');
+        } else if (high && index > high.index && candle.high > high.price && candle.close < high.price) {
+          state.setup = { side: 'SELL', sweepIndex: index, sweepPrice: high.price, extreme: candle.high, fvgIndex: null };
+          marker(candle, 'aboveBar', '#d6a84b', 'circle', 'SWEEP');
+        }
+      }
+    }
+
+    function sync(rawCandles) {
+      const input = Array.isArray(rawCandles) ? rawCandles : [];
+      let common = 0;
+      while (common < input.length && common < state.candles.length) {
+        const next = candleOf(input[common]);
+        const old = state.candles[common];
+        if (!next || next.time !== old.time || next.open !== old.open || next.high !== old.high ||
+          next.low !== old.low || next.close !== old.close) break;
+        common += 1;
+      }
+      if (common < state.candles.length) {
+        const retained = input.slice(0, common);
+        reset();
+        retained.forEach(process);
+      }
+      for (let i = state.candles.length; i < input.length; i += 1) process(input[i]);
+      return snapshot();
+    }
+
+    function snapshot() {
+      const resolved = state.trades.filter((trade) => trade.result === 'WIN' || trade.result === 'LOSS');
+      const wins = resolved.filter((trade) => trade.result === 'WIN');
+      const losses = resolved.filter((trade) => trade.result === 'LOSS');
+      const grossWinR = wins.reduce((sum, trade) => sum + trade.rr, 0);
+      const grossLossR = losses.length;
+      const activeTrade = [...state.trades].reverse().find((trade) => !trade.result) || null;
+      return {
+        markers: state.markers.slice(),
+        activeTrade: activeTrade ? { ...activeTrade } : null,
+        setup: state.setup ? { ...state.setup } : null,
+        lastSignal: state.lastSignal ? { ...state.lastSignal } : null,
+        fvg: state.setup?.fvg || state.lastSignal?.fvg || null,
+        stats: {
+          signals: state.trades.length,
+          resolved: resolved.length,
+          wins: wins.length,
+          losses: losses.length,
+          ambiguous: state.trades.filter((trade) => trade.result === 'AMBIGUOUS').length,
+          winRate: resolved.length ? wins.length / resolved.length * 100 : null,
+          profitFactor: grossLossR ? grossWinR / grossLossR : null,
+          netR: state.equityR,
+          maxDrawdownR: state.maxDrawdownR,
+        },
+        processedCandles: state.candles.length,
+      };
+    }
+
+    return { sync, reset, snapshot };
+  }
+
+  window.NathauxReplayIndicator = { create, defaults: DEFAULTS };
+})();

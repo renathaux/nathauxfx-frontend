@@ -1,0 +1,59 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const source = fs.readFileSync(path.join(__dirname, 'manual-replay-indicator.js'), 'utf8');
+const context = { window: {} };
+vm.runInNewContext(source, context);
+const create = context.window.NathauxReplayIndicator.create;
+
+const bullishSetup = [
+  { time: 1, open: 10, high: 11, low: 9, close: 10 },
+  { time: 2, open: 10, high: 10.5, low: 8, close: 9 },
+  { time: 3, open: 8, high: 9, low: 5, close: 7 },
+  { time: 4, open: 8, high: 9.5, low: 8, close: 9 },
+  { time: 5, open: 9, high: 10, low: 9, close: 9.5 },
+  { time: 6, open: 6, high: 7, low: 4, close: 6.5 },
+  { time: 7, open: 7, high: 8, low: 6, close: 7.5 },
+  { time: 8, open: 10, high: 10.5, low: 9, close: 9.2 },
+  { time: 9, open: 9, high: 11, low: 8.9, close: 10.6 },
+];
+
+test('no signal is produced before the engulfing confirmation candle is revealed', () => {
+  const engine = create();
+  const beforeConfirmation = engine.sync(bullishSetup.slice(0, 8));
+  assert.equal(beforeConfirmation.stats.signals, 0);
+  assert.equal(beforeConfirmation.lastSignal, null);
+  const afterConfirmation = engine.sync(bullishSetup);
+  assert.equal(afterConfirmation.stats.signals, 1);
+  assert.equal(afterConfirmation.lastSignal.side, 'BUY');
+  assert.equal(afterConfirmation.lastSignal.entry, 10.6);
+  assert.equal(afterConfirmation.lastSignal.sl, 4);
+  assert.ok(afterConfirmation.fvg);
+});
+
+test('2R target is the default and active trade exposes entry, stop and target', () => {
+  const snapshot = create().sync(bullishSetup);
+  assert.equal(snapshot.activeTrade.rr, 2);
+  assert.equal(snapshot.activeTrade.entry, 10.6);
+  assert.equal(snapshot.activeTrade.sl, 4);
+  assert.ok(Math.abs(snapshot.activeTrade.tp - 23.8) < 1e-9);
+  assert.equal(snapshot.stats.winRate, null);
+});
+
+test('indicator resets and recomputes when replay moves backward', () => {
+  const engine = create();
+  assert.equal(engine.sync(bullishSetup).stats.signals, 1);
+  const rewound = engine.sync(bullishSetup.slice(0, 5));
+  assert.equal(rewound.processedCandles, 5);
+  assert.equal(rewound.stats.signals, 0);
+  assert.equal(rewound.activeTrade, null);
+});
+
+test('indicator source has no network or wall-clock dependency', () => {
+  assert.doesNotMatch(source, /fetch\s*\(|WebSocket|Date\.now\s*\(/);
+  assert.match(source, /sync\(rawCandles\)/);
+});

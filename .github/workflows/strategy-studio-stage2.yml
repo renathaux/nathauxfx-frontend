@@ -36,6 +36,8 @@ jobs:
           node --check Frontend/strategy-simulator/strategy-simulator.js
           node --check Frontend/manual-replay/manual-replay-api.js
           node --check Frontend/manual-replay/manual-replay.js
+          node --check Frontend/manual-replay/manual-replay-live-chart.js
+          node --check Frontend/manual-replay/manual-replay-indicator.js
           node --check Frontend/strategy-studio/strategy-studio-api.js
           node --check Frontend/strategy-studio/strategy-studio.js
           node --check Frontend/history.js
