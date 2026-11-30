@@ -14,6 +14,7 @@
     metrics: null,
     callbacks: {},
     priceLines: new Map(),
+    indicatorPriceLines: new Map(),
     resizeObserver: null,
     drag: null,
     hoverPoint: null,
@@ -1620,6 +1621,37 @@
     rebuildPriceLines();
   }
 
+  function clearIndicatorOverlay() {
+    if (state.series) { try { state.series.setMarkers([]); } catch (_error) {} }
+    for (const line of state.indicatorPriceLines.values()) {
+      try { state.series?.removePriceLine(line); } catch (_error) {}
+    }
+    state.indicatorPriceLines.clear();
+  }
+
+  function setIndicatorOverlay({ markers = [], activeTrade = null } = {}) {
+    if (!state.series) return;
+    try { state.series.setMarkers(Array.isArray(markers) ? markers : []); } catch (_error) {}
+    for (const line of state.indicatorPriceLines.values()) {
+      try { state.series.removePriceLine(line); } catch (_error) {}
+    }
+    state.indicatorPriceLines.clear();
+    if (!activeTrade) return;
+    const levels = [
+      ['entry', activeTrade.entry, '#60a5fa', 'NFX ENTRY'],
+      ['sl', activeTrade.sl, '#ef5350', 'NFX SL'],
+      ['tp', activeTrade.tp, '#18b994', 'NFX TP'],
+    ];
+    for (const [key, value, color, title] of levels) {
+      if (!Number.isFinite(Number(value))) continue;
+      const line = state.series.createPriceLine({
+        price: Number(value), color, lineWidth: 2, lineStyle: 2,
+        axisLabelVisible: true, title,
+      });
+      state.indicatorPriceLines.set(key, line);
+    }
+  }
+
   function zoomBy(direction) {
     if (!state.chart) return;
     // Existing buttons use -1 for Zoom In and +1 for Zoom Out.
@@ -1649,6 +1681,8 @@
     setCandles,
     setPosition,
     clearPosition,
+    setIndicatorOverlay,
+    clearIndicatorOverlay,
     setDrawingMode,
     finishPath,
     setDrawingScope,
