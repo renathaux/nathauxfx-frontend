@@ -44,6 +44,12 @@ test('2R target is the default and active trade exposes entry, stop and target',
   assert.equal(snapshot.stats.winRate, null);
 });
 
+test('pre-replay context builds swing structure without creating replay signals', () => {
+  const snapshot = create().sync(bullishSetup, { signalStartIndex: 8 });
+  assert.equal(snapshot.stats.signals, 0);
+  assert.equal(snapshot.lastSignal, null);
+});
+
 test('indicator resets and recomputes when replay moves backward', () => {
   const engine = create();
   assert.equal(engine.sync(bullishSetup).stats.signals, 1);
