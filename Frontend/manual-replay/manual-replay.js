@@ -50,7 +50,13 @@
     chartNeedsFit: true,
     lastSpacePressAt: 0,
     loadRequestId: 0,
+    indicatorEnabled: true,
+    indicatorRR: 2,
+    indicatorEngine: null,
+    indicatorSnapshot: null,
   };
+
+  state.indicatorEngine = window.NathauxReplayIndicator?.create({ rr: state.indicatorRR }) || null;
 
   function notice(message, kind = '') {
     const node = $('notice');
@@ -874,6 +880,27 @@
     return { zones, details };
   }
 
+  function renderIndicatorStatus(snapshot = state.indicatorSnapshot) {
+    const status = $('indicatorStatus');
+    const button = $('indicatorToggleBtn');
+    if (button) {
+      button.textContent = state.indicatorEnabled ? 'NFX Signals ON' : 'NFX Signals OFF';
+      button.classList.toggle('is-on', state.indicatorEnabled);
+      button.setAttribute('aria-pressed', String(state.indicatorEnabled));
+    }
+    if (!status) return;
+    if (!state.indicatorEnabled) { status.textContent = 'Indicator paused'; return; }
+    if (!snapshot) { status.textContent = 'Waiting for replay…'; return; }
+    const stats = snapshot.stats;
+    const setup = snapshot.setup;
+    const latest = snapshot.lastSignal;
+    const detail = setup
+      ? (setup.fvgIndex == null ? setup.side + ' sweep found · waiting for FVG' : setup.side + ' FVG found · waiting for engulfing')
+      : latest ? latest.side + ' signal · ' + latest.rr.toFixed(1) + 'R target'
+      : 'Waiting for liquidity sweep';
+    status.textContent = 'Signals ' + stats.signals + ' · ' + detail;
+  }
+
   function renderChart() {
     const container = $('manualReplayChart');
     const layer = $('manualReplayTradeLayer');
@@ -943,6 +970,9 @@
     if (!state.candles.length) {
       LiveChart.setCandles([], { fit: true });
       LiveChart.clearPosition();
+      LiveChart.clearIndicatorOverlay?.();
+      state.indicatorSnapshot = null;
+      renderIndicatorStatus(null);
       return;
     }
 
@@ -954,6 +984,14 @@
       focusBars: INITIAL_VISIBLE_BARS,
     });
     state.chartNeedsFit = false;
+    if (state.indicatorEnabled && state.indicatorEngine) {
+      state.indicatorSnapshot = state.indicatorEngine.sync(revealed);
+      LiveChart.setIndicatorOverlay?.(state.indicatorSnapshot);
+    } else {
+      LiveChart.clearIndicatorOverlay?.();
+      state.indicatorSnapshot = null;
+    }
+    renderIndicatorStatus();
     LiveChart.setPosition({
       draft: state.positionDraft,
       openTrade: selectedOpenTrade(),
@@ -1396,6 +1434,18 @@
   $('loadBtn').addEventListener('click', loadReplay);
   $('symbol').addEventListener('change', () => { void loadReplay(); });
   $('timeframe').addEventListener('change', () => { void loadReplay(); });
+  $('indicatorToggleBtn')?.addEventListener('click', () => {
+    state.indicatorEnabled = !state.indicatorEnabled;
+    renderAll();
+    renderIndicatorStatus();
+  });
+  $('indicatorRr')?.addEventListener('change', () => {
+    state.indicatorRR = Number($('indicatorRr').value) || 2;
+    state.indicatorEngine = window.NathauxReplayIndicator?.create({ rr: state.indicatorRR }) || null;
+    state.indicatorSnapshot = null;
+    renderAll();
+  });
+
   $('nextBtn').addEventListener('click', () => { stopTimer(); advanceOne(); });
   $('prevBtn').addEventListener('click', () => { stopTimer(); retreatOne(); });
   $('playBtn').addEventListener('click', () => state.timer ? stopTimer() : setPlaying());
