@@ -986,7 +986,7 @@
     });
     state.chartNeedsFit = false;
     if (state.indicatorEnabled && $('timeframe').value === '5m' && state.indicatorEngine) {
-      state.indicatorSnapshot = state.indicatorEngine.sync(revealed);
+      state.indicatorSnapshot = state.indicatorEngine.sync(revealed, { signalStartIndex: state.initialIndex });
       LiveChart.setIndicatorOverlay?.(state.indicatorSnapshot);
     } else {
       LiveChart.clearIndicatorOverlay?.();
