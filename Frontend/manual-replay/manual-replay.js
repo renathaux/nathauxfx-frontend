@@ -890,6 +890,7 @@
     }
     if (!status) return;
     if (!state.indicatorEnabled) { status.textContent = 'Indicator paused'; return; }
+    if ($('timeframe')?.value !== '5m') { status.textContent = 'M5 only — select 5m'; return; }
     if (!snapshot) { status.textContent = 'Waiting for replay…'; return; }
     const stats = snapshot.stats;
     const setup = snapshot.setup;
@@ -984,7 +985,7 @@
       focusBars: INITIAL_VISIBLE_BARS,
     });
     state.chartNeedsFit = false;
-    if (state.indicatorEnabled && state.indicatorEngine) {
+    if (state.indicatorEnabled && $('timeframe').value === '5m' && state.indicatorEngine) {
       state.indicatorSnapshot = state.indicatorEngine.sync(revealed);
       LiveChart.setIndicatorOverlay?.(state.indicatorSnapshot);
     } else {
