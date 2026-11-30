@@ -40,7 +40,7 @@ test('2R target is the default and active trade exposes entry, stop and target',
   assert.equal(snapshot.activeTrade.rr, 2);
   assert.equal(snapshot.activeTrade.entry, 10.6);
   assert.equal(snapshot.activeTrade.sl, 4);
-  assert.equal(snapshot.activeTrade.tp, 23.8);
+  assert.ok(Math.abs(snapshot.activeTrade.tp - 23.8) < 1e-9);
   assert.equal(snapshot.stats.winRate, null);
 });
 
