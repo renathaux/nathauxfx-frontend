@@ -63,3 +63,15 @@ test('indicator source has no network or wall-clock dependency', () => {
   assert.doesNotMatch(source, /fetch\s*\(|WebSocket|Date\.now\s*\(/);
   assert.match(source, /sync\(rawCandles,/);
 });
+
+test('FVG rectangles appear only on confirmation and stop at full fill; rewind removes future zones', () => {
+  const engine = create();
+  assert.equal(engine.sync(bullishSetup.slice(0,7)).zones.length,0);
+  const zone = engine.sync(bullishSetup.slice(0,8)).zones[0];
+  assert.equal(zone.startIndex,5);
+  assert.equal(zone.confirmedIndex,7);
+  assert.equal(zone.endIndex,null);
+  const filled = engine.sync([...bullishSetup,{time:10,open:9,high:10,low:6,close:8}]);
+  assert.equal(filled.zones[0].endIndex,9);
+  assert.equal(engine.sync(bullishSetup.slice(0,7)).zones.length,0);
+});
