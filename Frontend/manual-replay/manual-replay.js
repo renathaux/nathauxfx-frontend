@@ -1077,6 +1077,8 @@
       }
 
       state.candles = result.candles;
+      state.indicatorEngine?.reset?.();
+      state.indicatorSnapshot = null;
       state.initialIndex = replayStartIndex;
       state.index = replayStartIndex;
       state.openTrades = [];
