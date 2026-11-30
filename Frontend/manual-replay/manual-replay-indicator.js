@@ -168,6 +168,7 @@
         activeTrade: activeTrade ? { ...activeTrade } : null,
         setup: state.setup ? { ...state.setup } : null,
         lastSignal: state.lastSignal ? { ...state.lastSignal } : null,
+        fvg: state.setup?.fvg || state.lastSignal?.fvg || null,
         stats: {
           signals: state.trades.length,
           resolved: resolved.length,
