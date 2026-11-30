@@ -15,6 +15,7 @@
     callbacks: {},
     priceLines: new Map(),
     indicatorPriceLines: new Map(),
+    indicatorZones: [],
     resizeObserver: null,
     drag: null,
     hoverPoint: null,
@@ -1072,6 +1073,7 @@
   function positionDragLayer() {
     if (!state.layer || !state.container) return;
     renderDrawings();
+    renderIndicatorZones();
     updateTradeHologram();
     const position = currentPosition();
     if (!position) {
@@ -1504,6 +1506,8 @@
     state.openTrades = [];
     state.metrics = null;
     state.priceLines.clear();
+    state.indicatorPriceLines.clear();
+    state.indicatorZones = [];
     state.drag = null;
     state.hoverPoint = null;
     state.positionHitbox = null;
@@ -1621,7 +1625,37 @@
     rebuildPriceLines();
   }
 
+  function renderIndicatorZones() {
+    if (!state.layer || !state.container || !state.chart) return;
+    let svg = state.layer.querySelector('.nfx-fvg-overlay');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'nfx-fvg-overlay');
+      svg.setAttribute('aria-hidden', 'true');
+      Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', overflow: 'hidden' });
+      state.layer.prepend(svg);
+    }
+    const width = priceAxisStartX();
+    const height = Math.max(0, state.container.clientHeight - (state.chart.timeScale().height?.() || 30));
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    const spacing = Number(state.chart.timeScale().options().barSpacing) || 14;
+    svg.innerHTML = state.indicatorZones.map(zone => {
+      const x1 = logicalToX(zone.startIndex);
+      const x2 = logicalToX(zone.endIndex ?? state.lastCandles.length - 1);
+      const y1 = priceToY(zone.high), y2 = priceToY(zone.low);
+      if (![x1,x2,y1,y2].every(v => v !== null && Number.isFinite(v))) return '';
+      const left = Math.max(0, x1 - spacing / 2);
+      const right = Math.min(width, x2 + spacing / 2);
+      if (right <= left || y2 < 0 || y1 > height) return '';
+      const color = zone.side === 'BUY' ? '#18b994' : '#ef5350';
+      return '<rect x="' + left + '" y="' + y1 + '" width="' + (right-left) + '" height="' + Math.max(1,y2-y1) + '" fill="' + color + '" fill-opacity=".18" stroke="' + color + '" stroke-opacity=".65" stroke-width="1"/>';
+    }).join('');
+  }
+
   function clearIndicatorOverlay() {
+    state.indicatorZones = [];
+    renderIndicatorZones();
     if (state.series) { try { state.series.setMarkers([]); } catch (_error) {} }
     for (const line of state.indicatorPriceLines.values()) {
       try { state.series?.removePriceLine(line); } catch (_error) {}
@@ -1629,8 +1663,11 @@
     state.indicatorPriceLines.clear();
   }
 
-  function setIndicatorOverlay({ markers = [], activeTrade = null, fvg = null } = {}) {
+  function setIndicatorOverlay({ markers = [], activeTrade = null, zones = [] } = {}) {
     if (!state.series) return;
+    state.indicatorZones = Array.isArray(zones) ? zones : [];
+    renderIndicatorZones();
+    requestAnimationFrame(positionDragLayer);
     try { state.series.setMarkers(Array.isArray(markers) ? markers : []); } catch (_error) {}
     for (const line of state.indicatorPriceLines.values()) {
       try { state.series.removePriceLine(line); } catch (_error) {}
@@ -1641,10 +1678,6 @@
         ['entry', activeTrade.entry, '#60a5fa', 'NFX ENTRY'],
         ['sl', activeTrade.sl, '#ef5350', 'NFX SL'],
         ['tp', activeTrade.tp, '#18b994', 'NFX TP'],
-      ] : []),
-      ...(fvg ? [
-        ['fvgTop', fvg.high, '#d6a84b', 'NFX FVG HIGH'],
-        ['fvgBottom', fvg.low, '#d6a84b', 'NFX FVG LOW'],
       ] : []),
     ];
     for (const [key, value, color, title] of levels) {
