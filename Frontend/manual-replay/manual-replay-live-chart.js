@@ -1629,18 +1629,23 @@
     state.indicatorPriceLines.clear();
   }
 
-  function setIndicatorOverlay({ markers = [], activeTrade = null } = {}) {
+  function setIndicatorOverlay({ markers = [], activeTrade = null, fvg = null } = {}) {
     if (!state.series) return;
     try { state.series.setMarkers(Array.isArray(markers) ? markers : []); } catch (_error) {}
     for (const line of state.indicatorPriceLines.values()) {
       try { state.series.removePriceLine(line); } catch (_error) {}
     }
     state.indicatorPriceLines.clear();
-    if (!activeTrade) return;
     const levels = [
-      ['entry', activeTrade.entry, '#60a5fa', 'NFX ENTRY'],
-      ['sl', activeTrade.sl, '#ef5350', 'NFX SL'],
-      ['tp', activeTrade.tp, '#18b994', 'NFX TP'],
+      ...(activeTrade ? [
+        ['entry', activeTrade.entry, '#60a5fa', 'NFX ENTRY'],
+        ['sl', activeTrade.sl, '#ef5350', 'NFX SL'],
+        ['tp', activeTrade.tp, '#18b994', 'NFX TP'],
+      ] : []),
+      ...(fvg ? [
+        ['fvgTop', fvg.high, '#d6a84b', 'NFX FVG HIGH'],
+        ['fvgBottom', fvg.low, '#d6a84b', 'NFX FVG LOW'],
+      ] : []),
     ];
     for (const [key, value, color, title] of levels) {
       if (!Number.isFinite(Number(value))) continue;
