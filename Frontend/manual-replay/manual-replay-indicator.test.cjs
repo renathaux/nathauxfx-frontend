@@ -61,5 +61,5 @@ test('indicator resets and recomputes when replay moves backward', () => {
 
 test('indicator source has no network or wall-clock dependency', () => {
   assert.doesNotMatch(source, /fetch\s*\(|WebSocket|Date\.now\s*\(/);
-  assert.match(source, /sync\(rawCandles\)/);
+  assert.match(source, /sync\(rawCandles,/);
 });
