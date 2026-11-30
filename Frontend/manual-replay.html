@@ -53,6 +53,7 @@
           <select id="chartTimeframe" aria-label="Chart timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option></select>
           <span id="ohlc" class="ohlc">O — H — L — C —</span>
           <span id="priceChange" class="price-change">—</span>
+          <div class="replay-indicator-controls" role="group" aria-label="NathauxFX replay indicator"><button id="indicatorToggleBtn" class="indicator-toggle is-on" type="button" aria-pressed="true">NFX Signals ON</button><label class="indicator-rr-label" for="indicatorRr">RR</label><select id="indicatorRr" aria-label="Indicator risk reward"><option value="1.5">1.5R</option><option value="2" selected>2R</option><option value="3">3R</option></select><span id="indicatorStatus" class="indicator-status" aria-live="polite">Waiting for replay…</span></div>
           <span class="chart-type" title="Candlestick chart">▥ Candles</span>
           <button id="zoomOutBtn" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
           <button id="zoomInBtn" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
@@ -195,7 +196,8 @@
   <script src="/manual-replay/manual-replay-navigation.js?v=1"></script>
   <script src="/manual-replay/manual-replay-api.js?v=2"></script>
   <script src="/manual-replay/manual-replay-position.js?v=5"></script>
-  <script src="/manual-replay/manual-replay-live-chart.js?v=27"></script>
+  <script src="/manual-replay/manual-replay-live-chart.js?v=28"></script>
+  <script src="/manual-replay/manual-replay-indicator.js?v=1"></script>
   <script src="/manual-replay/manual-replay.js?v=30"></script>
   <script src="/manual-replay/manual-replay-calendar.js?v=1"></script>
   <script src="/manual-replay/manual-replay-layout-editor.js?v=10"></script>
