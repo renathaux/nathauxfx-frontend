@@ -29,13 +29,14 @@
     const state = {
       candles: [], markers: [], trades: [], setup: null,
       swingHigh: null, swingLow: null, lastSignal: null,
-      equityR: 0, peakR: 0, maxDrawdownR: 0,
+      equityR: 0, peakR: 0, maxDrawdownR: 0, signalStartIndex: 0,
     };
 
     function reset() {
       state.candles = []; state.markers = []; state.trades = [];
       state.setup = null; state.swingHigh = null; state.swingLow = null;
       state.lastSignal = null; state.equityR = 0; state.peakR = 0; state.maxDrawdownR = 0;
+      state.signalStartIndex = 0;
     }
 
     function marker(candle, position, color, shape, text) {
@@ -77,7 +78,7 @@
       }
     }
 
-    function process(raw) {
+    function process(raw, allowSignals = true) {
       const candle = candleOf(raw);
       if (!candle) return;
       const index = state.candles.length;
@@ -85,6 +86,8 @@
       state.candles.push(candle);
       resolveTrades(candle, index);
       updatePivots(index);
+      // Pre-replay candles establish swing structure only; they cannot create test signals or positions.
+      if (!allowSignals) return;
 
       if (state.setup) {
         const setup = state.setup;
@@ -140,7 +143,7 @@
       }
     }
 
-    function sync(rawCandles) {
+    function sync(rawCandles, { signalStartIndex = 0 } = {}) {
       const input = Array.isArray(rawCandles) ? rawCandles : [];
       const first = input.length ? candleOf(input[0]) : null;
       const previousFirst = state.candles[0];
@@ -149,10 +152,17 @@
         first.high !== previousFirst.high || first.low !== previousFirst.low ||
         first.close !== previousFirst.close
       ));
-      if (input.length < state.candles.length || replayChanged) reset();
+      const startIndex = Math.max(0, Math.floor(Number(signalStartIndex) || 0));
+      const activationChanged = startIndex !== state.signalStartIndex;
+      if (input.length < state.candles.length || replayChanged || activationChanged) {
+        reset();
+        state.signalStartIndex = startIndex;
+      }
       // Manual Replay only appends revealed bars during forward playback.
       // Avoid rescanning the entire historical prefix on every animation tick.
-      for (let i = state.candles.length; i < input.length; i += 1) process(input[i]);
+      for (let i = state.candles.length; i < input.length; i += 1) {
+        process(input[i], i >= state.signalStartIndex);
+      }
       return snapshot();
     }
 
