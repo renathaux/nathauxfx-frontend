@@ -44,6 +44,12 @@ test('2R target is the default and active trade exposes entry, stop and target',
   assert.equal(snapshot.stats.winRate, null);
 });
 
+test('pre-replay context builds swing structure without creating replay signals', () => {
+  const snapshot = create().sync(bullishSetup, { signalStartIndex: 8 });
+  assert.equal(snapshot.stats.signals, 0);
+  assert.equal(snapshot.lastSignal, null);
+});
+
 test('indicator resets and recomputes when replay moves backward', () => {
   const engine = create();
   assert.equal(engine.sync(bullishSetup).stats.signals, 1);
@@ -55,5 +61,5 @@ test('indicator resets and recomputes when replay moves backward', () => {
 
 test('indicator source has no network or wall-clock dependency', () => {
   assert.doesNotMatch(source, /fetch\s*\(|WebSocket|Date\.now\s*\(/);
-  assert.match(source, /sync\(rawCandles\)/);
+  assert.match(source, /sync\(rawCandles,/);
 });
