@@ -142,19 +142,16 @@
 
     function sync(rawCandles) {
       const input = Array.isArray(rawCandles) ? rawCandles : [];
-      let common = 0;
-      while (common < input.length && common < state.candles.length) {
-        const next = candleOf(input[common]);
-        const old = state.candles[common];
-        if (!next || next.time !== old.time || next.open !== old.open || next.high !== old.high ||
-          next.low !== old.low || next.close !== old.close) break;
-        common += 1;
-      }
-      if (common < state.candles.length) {
-        const retained = input.slice(0, common);
-        reset();
-        retained.forEach(process);
-      }
+      const first = input.length ? candleOf(input[0]) : null;
+      const previousFirst = state.candles[0];
+      const replayChanged = Boolean(first && previousFirst && (
+        first.time !== previousFirst.time || first.open !== previousFirst.open ||
+        first.high !== previousFirst.high || first.low !== previousFirst.low ||
+        first.close !== previousFirst.close
+      ));
+      if (input.length < state.candles.length || replayChanged) reset();
+      // Manual Replay only appends revealed bars during forward playback.
+      // Avoid rescanning the entire historical prefix on every animation tick.
       for (let i = state.candles.length; i < input.length; i += 1) process(input[i]);
       return snapshot();
     }
