@@ -88,6 +88,9 @@
 
       if (state.setup) {
         const setup = state.setup;
+        setup.extreme = setup.side === 'BUY'
+          ? Math.min(setup.extreme, candle.low)
+          : Math.max(setup.extreme, candle.high);
         if (index - setup.sweepIndex > config.setupWindow) {
           state.setup = null;
         } else if (!setup.fvgIndex && index > setup.sweepIndex && index >= 2) {
