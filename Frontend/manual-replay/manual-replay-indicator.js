@@ -27,13 +27,13 @@
   function create(options = {}) {
     const config = { ...DEFAULTS, ...options };
     const state = {
-      candles: [], markers: [], trades: [], setup: null,
+      candles: [], markers: [], trades: [], zones: [], setup: null,
       swingHigh: null, swingLow: null, lastSignal: null,
       equityR: 0, peakR: 0, maxDrawdownR: 0, signalStartIndex: 0,
     };
 
     function reset() {
-      state.candles = []; state.markers = []; state.trades = [];
+      state.candles = []; state.markers = []; state.trades = []; state.zones = [];
       state.setup = null; state.swingHigh = null; state.swingLow = null;
       state.lastSignal = null; state.equityR = 0; state.peakR = 0; state.maxDrawdownR = 0;
       state.signalStartIndex = 0;
@@ -84,6 +84,10 @@
       const index = state.candles.length;
       const previous = state.candles[index - 1];
       state.candles.push(candle);
+      for (const zone of state.zones) {
+        if (zone.endIndex !== null) continue;
+        if (zone.side === 'BUY' ? candle.low <= zone.low : candle.high >= zone.high) zone.endIndex = index;
+      }
       resolveTrades(candle, index);
       updatePivots(index);
       // Pre-replay candles establish swing structure only; they cannot create test signals or positions.
@@ -104,6 +108,7 @@
             setup.fvg = setup.side === 'BUY'
               ? { low: twoBack.high, high: candle.low }
               : { low: candle.high, high: twoBack.low };
+            state.zones.push({ ...setup.fvg, side: setup.side, startIndex: index - 2, confirmedIndex: index, endIndex: null });
           }
         } else if (setup.fvgIndex != null && index > setup.fvgIndex && previous &&
           index - setup.fvgIndex <= config.setupWindow && bodyEngulfs(previous, candle, setup.side)) {
@@ -175,6 +180,7 @@
       const activeTrade = [...state.trades].reverse().find((trade) => !trade.result) || null;
       return {
         markers: state.markers.slice(),
+        zones: state.zones.map(zone => ({ ...zone })),
         activeTrade: activeTrade ? { ...activeTrade } : null,
         setup: state.setup ? { ...state.setup } : null,
         lastSignal: state.lastSignal ? { ...state.lastSignal } : null,
