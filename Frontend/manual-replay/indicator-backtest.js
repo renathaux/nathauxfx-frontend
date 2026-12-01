@@ -5,7 +5,7 @@ let ledger=[];
 function summarize(trades,capital,risk,cost){let balance=capital,peak=capital,dd=0,net=0,win=0,loss=0,n=0;for(const t of trades){if(t.r===null)continue;const r=t.r-cost/t.risk;n++;net+=r;win+=Math.max(0,r);loss+=Math.max(0,-r);balance*=Math.max(0,1+risk*r);peak=Math.max(peak,balance);dd=Math.max(dd,(peak-balance)/peak*100);}return [n,net.toFixed(2),loss?(win/loss).toFixed(2):win?'∞':'—',((balance/capital-1)*100).toFixed(2)+'%',dd.toFixed(2)+'%'];}
 function table(id,rows){const root=$(id);root.replaceChildren();const t=document.createElement('table');for(const [i,row] of rows.entries()){const tr=document.createElement('tr');for(const v of row){const td=document.createElement(i?'td':'th');td.textContent=v;tr.append(td);}t.append(tr);}root.append(t);}
 $('symbol').addEventListener('change',()=>{$('gap').value=$('symbol').value==='XAUUSD'?'0.1':'0.0001';});
-const defaults={symbol:'EURUSD',start:'2022-01-01',end:'2026-09-01',split:'2025-01-01',rr:'2',capital:'10000',risk:'1',cost:'0.0001',gap:'0.0001',minAnnual:'240',window:'4',confirmation:'engulfing',structure:false,major:false,minGap:false,retest:false,session:false,compare:false};
+const defaults={version:'v6',symbol:'EURUSD',start:'2022-01-01',end:'2026-09-01',split:'2025-01-01',rr:'2',capital:'10000',risk:'1',cost:'0.0001',gap:'0.0001',minAnnual:'240',window:'4',confirmation:'engulfing',structure:false,major:false,minGap:false,retest:false,session:false,compare:false};
 const key='nfx-lab-settings-v4';
 function apply(values){for(const [id,v] of Object.entries(defaults)){const el=$(id),value=values[id]??v;if(el.type==='checkbox')el.checked=value===true;else el.value=String(value);}}
 function save(){try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(Object.keys(defaults).map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))));}catch(e){}}
@@ -13,7 +13,7 @@ apply(defaults);try{apply({...defaults,...JSON.parse(localStorage.getItem(key)||
 $('form').addEventListener('change',save);$('resetSettings').addEventListener('click',()=>{apply(defaults);save();});
 $('symbol').addEventListener('change',()=>{$('cost').value=$('symbol').value==='XAUUSD'?'0.1':'0.0001';save();});
 $('form').addEventListener('submit',async e=>{
- e.preventDefault(); const day=e.submitter?.id==='day'; const v6=e.submitter?.id==='v6';$('v6').disabled=true;const v5=e.submitter?.id==='v5';$('v5').disabled=true;$('v5diagnostics').replaceChildren();const v4=e.submitter?.id==='v4';save();$('v4').disabled=true; const optimize=v6||v5||v4||day||e.submitter?.id==='optimize'; $('day').disabled=true; $('optimize').disabled=true; $('optimizer').replaceChildren(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[]; $('breakdown').replaceChildren();$('comparison').replaceChildren();
+ e.preventDefault(); const version=$('version').value,day=version==='day',v4=version==='v4',v5=version==='v5',v6=version==='v6',optimize=version!=='run';save();$('version').disabled=true;$('v5diagnostics').replaceChildren();$('optimizer').replaceChildren(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[]; $('breakdown').replaceChildren();$('comparison').replaceChildren();
  let worker;
  try {
  const start=new Date($('start').value+'T00:00:00Z'),end=new Date($('end').value+'T00:00:00Z');
@@ -42,7 +42,7 @@ $('form').addEventListener('submit',async e=>{
  for(const [k,v] of Object.entries(metrics)){const el=document.createElement('div');const label=document.createElement('small');label.textContent=k;const val=document.createElement('p');val.textContent=v;el.append(label,val);$('metrics').append(el);}
  for(const t of ledger.slice(0,500)){const row=document.createElement('tr');for(const v of [new Date(t.entryTime*1000).toISOString(),t.side,t.entry,t.sl,t.tp,t.result||'OPEN',t.r??'—']){const td=document.createElement('td');td.textContent=v;row.append(td);}$('trades').append(row);}
  $('download').disabled=!ledger.length;$('status').textContent='Complete. Showing up to 500 trades; CSV contains all '+ledger.length+'.';
- }catch(err){$('status').textContent=err.message;}finally{worker?.terminate();$('run').disabled=false;$('optimize').disabled=false;$('day').disabled=false;$('v4').disabled=false;$('v5').disabled=false;$('v6').disabled=false;}
+ }catch(err){$('status').textContent=err.message;}finally{worker?.terminate();$('run').disabled=false;$('version').disabled=false;}
 });
 $('download').addEventListener('click',()=>{const csv=['entry_utc,side,entry,sl,tp,result,r',...ledger.map(t=>[new Date(t.entryTime*1000).toISOString(),t.side,t.entry,t.sl,t.tp,t.result||'OPEN',t.r??''].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='nfx-indicator-backtest.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
