@@ -75,3 +75,12 @@ test('FVG rectangles appear only on confirmation and stop at full fill; rewind r
   assert.equal(filled.zones[0].endIndex,9);
   assert.equal(engine.sync(bullishSetup.slice(0,7)).zones.length,0);
 });
+
+test('batch backtest and incremental replay have identical trade ledgers',()=>{
+ const bars=[...bullishSetup,{time:10,open:11,high:25,low:8,close:24}];
+ const batch=create().sync(bars);const replay=create();let last;
+ for(let i=1;i<=bars.length;i++)last=replay.sync(bars.slice(0,i));
+ assert.equal(JSON.stringify(batch.trades),JSON.stringify(last.trades));
+ assert.equal(JSON.stringify(batch.stats),JSON.stringify(last.stats));
+ assert.equal(batch.trades.length,1);assert.equal(batch.trades[0].result,'WIN');
+});
