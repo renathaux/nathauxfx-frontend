@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v6){self.postMessage(v6(data));return;}
  if(data.v5){self.postMessage(v5(data));return;}
  if(data.v4){self.postMessage(v4(data));return;}
  if(data.optimize){self.postMessage(optimize(data));return;}
@@ -110,5 +111,43 @@ function v5(data){
  const best=rows[0],ts=run(start,split,best.config),groups=new Map();
  for(const t of ts){for(const k of ['All','Month '+new Date(t.t).toISOString().slice(0,7),t.hour<13?'UTC 07–13':'UTC 13–21']){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}}
  const diagnostics=Array.from(groups,([k,v])=>({k,gross:metric(v,0),net:metric(v,data.cost),avgRisk:v.reduce((s,t)=>s+t.risk,0)/v.length,winRate:v.filter(t=>t.r>0).length/v.length*100}));
+ return {rows,years,validationYears,total,qualified:finalists.length,finalists:finalists.length,diagnostics};
+}
+
+function v6(data){
+ const bars=data.candles.map(c=>({t:Date.parse(c.timestamp),o:+c.open,h:+c.high,l:+c.low,c:+c.close}));
+ const start=data.signalStartIndex,split=bars.findIndex(b=>b.t>=data.split),year=365.25*86400000;
+ if(split<=start||split>=bars.length)throw Error('Invalid split');
+ const years=(bars[split].t-bars[start].t)/year,validationYears=(bars.at(-1).t-bars[split].t)/year;
+ const unit=data.symbol==='XAUUSD'?.1:.0001;
+ // Precompute confirmed pivots and rolling volatility without future data.
+ const features=[];let sh=null,sl=null,bias=0,atr=0;
+ for(let i=0;i<bars.length;i++){const b=bars[i],p=bars[i-1]||b,tr=Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c));atr=i?atr+(tr-atr)/14:tr;
+ if(i>=4){const q=bars[i-2],neighbors=[bars[i-4],bars[i-3],bars[i-1],b];if(neighbors.every(x=>q.h>x.h))sh=q.h;if(neighbors.every(x=>q.l<x.l))sl=q.l;}
+ let event='';if(sh!==null&&b.c>sh&&p.c<=sh){event=bias===-1?'CHoCH':'BOS';bias=1;}else if(sl!==null&&b.c<sl&&p.c>=sl){event=bias===1?'CHoCH':'BOS';bias=-1;}
+ features.push({atr,sh,sl,bias,event});}
+ function run(from,to,cfg){let active=null,ts=[];
+ for(let i=Math.max(from,100);i<to;i++){const b=bars[i],p=bars[i-1],f=features[i],a=f.atr;
+ if(active){const stop=active.side===1?b.l<=active.sl:b.h>=active.sl,target=active.side===1?b.h>=active.tp:b.l<=active.tp;if(stop||target){ts.push({...active,r:stop?-1:cfg.rr});active=null;}else continue;}
+ const hour=new Date(b.t+300000).getUTCHours();if(hour<7||hour>=21||!(a>0))continue;
+ const n=a/features[i-50].atr>1.25?24:48,history=bars.slice(i-n,i-1),hi=Math.max(...history.map(x=>x.h)),lo=Math.min(...history.map(x=>x.l)),width=hi-lo;
+ if(width<3*a||width>12*a||b.c<lo||b.c>hi)continue;
+ let side=0;
+ const bull=cfg.confirmation==='engulfing'?p.c<p.o&&b.c>b.o&&b.o<=p.c&&b.c>=p.o:cfg.confirmation==='break'?b.c>p.h&&b.c>b.o:b.l<lo&&b.c>lo&&b.c>b.o;
+ const bear=cfg.confirmation==='engulfing'?p.c>p.o&&b.c<b.o&&b.o>=p.c&&b.c<=p.o:cfg.confirmation==='break'?b.c<p.l&&b.c<b.o:b.h>hi&&b.c<hi&&b.c<b.o;
+ if(bull&&Math.min(b.l,p.l)<=lo+width*.25&&(!cfg.structure||f.bias!==-1))side=1;
+ else if(bear&&Math.max(b.h,p.h)>=hi-width*.25&&(!cfg.structure||f.bias!==1))side=-1;
+ if(!side)continue;
+ const stop=side===1?Math.min(b.l,p.l)-a*.15:Math.max(b.h,p.h)+a*.15,risk=Math.abs(b.c-stop),tp=b.c+side*cfg.rr*risk;
+ if(risk<Math.max(a*.5,data.cost*3)||risk>4*a||(side===1?tp>hi:tp<lo))continue;
+ if(cfg.wick){let found=false;for(let j=i-n;j<i-1;j++){const w=bars[j],tip=side===1?w.h:w.l,body=side===1?Math.max(w.o,w.c):Math.min(w.o,w.c);if(Math.abs(tip-body)<a*.3||(side===1?tip<tp:tip>tp))continue;let filled=false;for(let k=j+1;k<=i;k++){if(side===1?bars[k].h>=tip:bars[k].l<=tip){filled=true;break;}}if(!filled){found=true;break;}}if(!found)continue;}
+ active={side,sl:stop,tp,risk,t:b.t,hour};}
+ return ts;}
+ function metric(ts,cost){let e=1,p=1,dd=0,g=0,l=0;for(const t of ts){const r=t.r-cost/t.risk;e*=Math.max(0,1+data.risk*r);p=Math.max(p,e);dd=Math.max(dd,1-e/p);g+=Math.max(0,r);l+=Math.max(0,-r);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(e-1)*100,dd:dd*100};}
+ const rows=[],total=36;
+ for(const rr of [1.5,2,3])for(const confirmation of ['engulfing','break','sweep'])for(const structure of [true,false])for(const wick of [true,false]){const config={rr,confirmation,structure,wick,engine:'dynamic range'},ts=run(start,split,config),train=metric(ts,data.cost),ok=train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8;rows.push({config,train,gap:0,score:ok?train.pf:-Infinity});self.postMessage({progress:rows.length,total});}
+ rows.sort((a,b)=>b.score-a.score||b.train.pf-a.train.pf);const finalists=rows.filter(x=>Number.isFinite(x.score));for(const x of finalists)x.validation=metric(run(split,bars.length,x.config),data.cost);
+ const ts=run(start,split,rows[0].config),diagnostics=[];
+ for(const [name,v] of [['All',ts],['BUY',ts.filter(t=>t.side===1)],['SELL',ts.filter(t=>t.side===-1)]])for(const cost of [0,.5*unit,unit,1.5*unit])diagnostics.push({k:name+' / cost '+cost,gross:metric(v,0),net:metric(v,cost),avgRisk:v.length?v.reduce((s,t)=>s+t.risk,0)/v.length:0,winRate:v.length?v.filter(t=>t.r>0).length/v.length*100:0});
  return {rows,years,validationYears,total,qualified:finalists.length,finalists:finalists.length,diagnostics};
 }
