@@ -84,3 +84,5 @@ test('batch backtest and incremental replay have identical trade ledgers',()=>{
  assert.equal(JSON.stringify(batch.stats),JSON.stringify(last.stats));
  assert.equal(batch.trades.length,1);assert.equal(batch.trades[0].result,'WIN');
 });
+
+test('optional filters disabled preserve V1 and minimum gap rejects small setup',()=>{const baseline=create().sync(bullishSetup);const off=create({structure:false,major:false,minGap:0,retest:false,session:false}).sync(bullishSetup);assert.equal(JSON.stringify(baseline),JSON.stringify(off));assert.equal(create({minGap:100}).sync(bullishSetup).stats.signals,0);assert.equal(create({structure:true}).sync(bullishSetup).stats.signals,0);assert.equal(create({major:true}).sync(bullishSetup).stats.signals,0);});
