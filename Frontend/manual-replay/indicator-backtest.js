@@ -8,23 +8,23 @@ $('symbol').addEventListener('change',()=>{$('gap').value=$('symbol').value==='X
 $('end').value=new Date().toISOString().slice(0,10);
 $('start').value=new Date(Date.now()-365*86400000).toISOString().slice(0,10);
 $('form').addEventListener('submit',async e=>{
- e.preventDefault(); const optimize=e.submitter?.id==='optimize'; $('optimize').disabled=true; $('optimizer').replaceChildren(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[]; $('breakdown').replaceChildren();$('comparison').replaceChildren();
+ e.preventDefault(); const day=e.submitter?.id==='day'; const optimize=day||e.submitter?.id==='optimize'; $('day').disabled=true; $('optimize').disabled=true; $('optimizer').replaceChildren(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[]; $('breakdown').replaceChildren();$('comparison').replaceChildren();
  let worker;
  try {
  const start=new Date($('start').value+'T00:00:00Z'),end=new Date($('end').value+'T00:00:00Z');
  if(!Number.isFinite(+start)||!Number.isFinite(+end)||start.toISOString().slice(0,10)!==$('start').value||end.toISOString().slice(0,10)!==$('end').value)throw Error('Enter valid dates in YYYY-MM-DD format.');
  if(!(end>start))throw Error('End must be after start.');
  const split=Date.parse($('split').value+'T00:00:00Z'); if(optimize&&(!Number.isFinite(split)||split<=+start||split>=+end))throw Error('Validation date must be inside test period.');
- const gap=Number($('gap').value),cost=Number($('cost').value),filters={structure:$('structure').checked,major:$('major').checked,minGap:$('minGap').checked?gap:0,retest:$('retest').checked,session:$('session').checked};
+ const gap=Number($('gap').value),cost=Number($('cost').value),filters={structure:$('structure').checked,major:$('major').checked,minGap:$('minGap').checked?gap:0,retest:$('retest').checked,session:$('session').checked,setupWindow:Number($('window').value),confirmation:$('confirmation').value};
  const rr=Number($('rr').value),capital=Number($('capital').value),risk=Number($('risk').value)/100;
  $('status').textContent='Loading historical candles…';
  const history=await window.ManualReplayApi.loadHistory({symbol:$('symbol').value,timeframe:'5m',start:new Date(start.getTime()-30*86400000).toISOString(),end:end.toISOString()});
  const signalStartIndex=history.candles.findIndex(c=>Date.parse(c.timestamp)>=start.getTime());
  if(signalStartIndex<0)throw Error('No candles in test period.');
  $('status').textContent='Calculating '+(history.candles.length-signalStartIndex).toLocaleString()+' candles…';
- worker=new Worker('/manual-replay/indicator-backtest-worker.js?v=3');
- const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>{if(e.data.progress){$('status').textContent='Optimizing '+e.data.progress+' / 480';return;}e.data.error?reject(Error(e.data.error)):resolve(e.data);};worker.onerror=e=>reject(Error(e.message));worker.postMessage({candles:history.candles,signalStartIndex,rr,filters,gap,compare:$('compare').checked,optimize,split,cost,risk,symbol:$('symbol').value});});
- if(optimize){const fmt=m=>m?[m.n,m.pf.toFixed(2),m.ret.toFixed(2)+'%',m.dd.toFixed(2)+'%']:['—','—','—','—'];table('optimizer',[['Filters','RR','Gap','Train N','Train PF','Train return','Train DD','Validation N','Validation PF','Validation return','Validation DD'],...result.rows.map(x=>[Object.keys(x.config).filter(k=>k!=='rr'&&k!=='minGap'&&x.config[k]).join(', ')||'None',x.config.rr,x.gap,...fmt(x.train),...fmt(x.validation)])]);$('status').textContent='480 tested; '+result.qualified+' qualified; '+result.finalists+' validated. Ranked by training only.';return;}
+ worker=new Worker('/manual-replay/indicator-backtest-worker.js?v=4');
+ const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>{if(e.data.progress){$('status').textContent='Optimizing '+e.data.progress+' / '+e.data.total;return;}e.data.error?reject(Error(e.data.error)):resolve(e.data);};worker.onerror=e=>reject(Error(e.message));worker.postMessage({candles:history.candles,signalStartIndex,rr,filters,gap,compare:$('compare').checked,optimize,day,minAnnual:Number($('minAnnual').value),split,cost,risk,symbol:$('symbol').value});});
+ if(optimize){const fmt=m=>m?[m.n,m.pf.toFixed(2),m.ret.toFixed(2)+'%',m.dd.toFixed(2)+'%']:['—','—','—','—'];table('optimizer',[['Filters','RR','Gap','Window','Confirmation','Train trades/year','Validation trades/year','Train N','Train PF','Train return','Train DD','Validation N','Validation PF','Validation return','Validation DD'],...result.rows.map(x=>[Object.keys(x.config).filter(k=>!['rr','minGap','setupWindow','confirmation'].includes(k)&&x.config[k]).join(', ')||'None',x.config.rr,x.gap,x.config.setupWindow,x.config.confirmation,(x.train.n/result.years).toFixed(1),x.validation?(x.validation.n/result.validationYears).toFixed(1):'—',...fmt(x.train),...fmt(x.validation)])]);$('status').textContent=result.total+' tested; '+result.qualified+' qualified; '+result.finalists+' validated. Ranked by training only.';return;}
  ledger=result.trades;
  const header=['Group','Closed trades','Net R after costs','Net PF','Return','Closed DD'];
  const groups=new Map();for(const t of ledger){const hour=new Date((t.entryTime+300)*1000).getUTCHours();const keys=['All',t.side,'UTC hour '+hour,'M15 '+t.structure,'UTC session '+(hour<7?'00–07':hour<13?'07–13':hour<21?'13–21':'21–24'),'FVG '+(t.fvg.high-t.fvg.low>=gap?'≥ threshold':'below threshold'),'SL '+(t.risk>=gap*5?'≥ 5× threshold':'below 5× threshold')];for(const k of keys){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}}
@@ -37,7 +37,7 @@ $('form').addEventListener('submit',async e=>{
  for(const [k,v] of Object.entries(metrics)){const el=document.createElement('div');const label=document.createElement('small');label.textContent=k;const val=document.createElement('p');val.textContent=v;el.append(label,val);$('metrics').append(el);}
  for(const t of ledger.slice(0,500)){const row=document.createElement('tr');for(const v of [new Date(t.entryTime*1000).toISOString(),t.side,t.entry,t.sl,t.tp,t.result||'OPEN',t.r??'—']){const td=document.createElement('td');td.textContent=v;row.append(td);}$('trades').append(row);}
  $('download').disabled=!ledger.length;$('status').textContent='Complete. Showing up to 500 trades; CSV contains all '+ledger.length+'.';
- }catch(err){$('status').textContent=err.message;}finally{worker?.terminate();$('run').disabled=false;$('optimize').disabled=false;}
+ }catch(err){$('status').textContent=err.message;}finally{worker?.terminate();$('run').disabled=false;$('optimize').disabled=false;$('day').disabled=false;}
 });
 $('download').addEventListener('click',()=>{const csv=['entry_utc,side,entry,sl,tp,result,r',...ledger.map(t=>[new Date(t.entryTime*1000).toISOString(),t.side,t.entry,t.sl,t.tp,t.result||'OPEN',t.r??''].join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='nfx-indicator-backtest.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 })();
