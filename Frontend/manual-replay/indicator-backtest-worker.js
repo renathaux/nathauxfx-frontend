@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v8){self.postMessage(v8(data));return;}
  if(data.v7){self.postMessage(v7(data));return;}
  if(data.v6){self.postMessage(v6(data));return;}
  if(data.v5){self.postMessage(v5(data));return;}
@@ -183,4 +184,35 @@ function v7(data){
  const finalists=rows.slice(0,10);for(const x of finalists)x.validation=metric(run(split,bars.length,x.config),data.cost);
  const diagnostics=[];for(const [label,from,to] of [['TRAIN',start,split],['VALIDATION',split,bars.length]]){const ts=run(from,to,rows[0].config);for(const cost of [0,.5*unit,unit,1.5*unit])diagnostics.push({k:label+' / cost '+cost.toFixed(5),gross:metric(ts,0),net:metric(ts,cost),avgRisk:ts.length?ts.reduce((s,t)=>s+t.risk,0)/ts.length:0,winRate:ts.length?ts.filter(t=>t.r>0).length/ts.length*100:0});}
  return {rows,years,validationYears,total,qualified:rows.filter(x=>x.qualified).length,finalists:finalists.length,diagnostics};
+}
+
+function v8(data){
+ const raw=data.candles.map(c=>({t:Date.parse(c.timestamp),o:+c.open,h:+c.high,l:+c.low,c:+c.close})),start=raw[data.signalStartIndex].t,unit=data.symbol==='XAUUSD'?.1:.0001,rows=[];
+ for(const minutes of [5,15,60]){
+ const step=minutes*60000,n=minutes/5,bars=[];let bucket=null;
+ for(const b of raw){const t=Math.floor(b.t/step)*step;if(!bucket||bucket.t!==t){if(bucket&&bucket.n===n&&bucket.valid)bars.push(bucket);bucket={...b,t,n:0,valid:true};}if(b.t!==t+bucket.n*300000)bucket.valid=false;bucket.n++;bucket.h=Math.max(bucket.h,b.h);bucket.l=Math.min(bucket.l,b.l);bucket.c=b.c;}if(bucket&&bucket.n===n&&bucket.valid)bars.push(bucket);
+ const stats=new Map();let sh=null,sl=null,bias=0,gaps=[],wicks=[];
+ function add(period,session,event,side,h,ret,mfe,mae,hit){const k=[period,session,event,side,h].join('|');let s=stats.get(k);if(!s){s={period,session,event,side,h,n:0,sum:0,mfe:0,mae:0,positive:0,hits:0,targets:0};stats.set(k,s);}s.n++;s.sum+=ret;s.mfe+=mfe;s.mae+=mae;s.positive+=ret>0?1:0;if(hit!==null){s.targets++;s.hits+=hit?1:0;}}
+ for(let i=24;i<bars.length;i++){const b=bars[i],p=bars[i-1],q=bars[i-2],events=[['Baseline',1],['Baseline',-1]];
+ if(bars[i-2].h>Math.max(bars[i-4].h,bars[i-3].h,p.h,b.h))sh=q.h;
+ if(q.l<Math.min(bars[i-4].l,bars[i-3].l,p.l,b.l))sl=q.l;
+ if(sh!==null&&b.h>sh&&b.c<sh)events.push(['Liquidity sweep',-1]);if(sl!==null&&b.l<sl&&b.c>sl)events.push(['Liquidity sweep',1]);
+ if(sh!==null&&b.c>sh&&p.c<=sh){events.push([bias===-1?'CHoCH':'BOS',1]);bias=1;}else if(sl!==null&&b.c<sl&&p.c>=sl){events.push([bias===1?'CHoCH':'BOS',-1]);bias=-1;}
+ if(p.c<p.o&&b.c>b.o&&b.o<=p.c&&b.c>=p.o)events.push(['Engulfing',1]);if(p.c>p.o&&b.c<b.o&&b.o>=p.c&&b.c<=p.o)events.push(['Engulfing',-1]);
+ const hist=bars.slice(i-24,i),hi=Math.max(...hist.map(x=>x.h)),lo=Math.min(...hist.map(x=>x.l));
+ if(b.c>hi)events.push(['Range breakout',1]);if(b.c<lo)events.push(['Range breakout',-1]);if(b.h>hi&&b.c<hi)events.push(['False breakout',-1]);if(b.l<lo&&b.c>lo)events.push(['False breakout',1]);
+ gaps=gaps.filter(g=>{if(i-g.i>40)return false;if(g.side===1?b.l<=g.top:b.h>=g.bottom){events.push(['FVG retest',g.side]);return false;}return true;});
+ if(b.l>q.h){events.push(['FVG formation',1]);gaps.push({i,side:1,top:b.l,bottom:q.h});}if(b.h<q.l){events.push(['FVG formation',-1]);gaps.push({i,side:-1,top:q.l,bottom:b.h});}
+ wicks=wicks.filter(w=>i-w.i<=40&&(w.side===1?b.h<w.target:b.l>w.target));
+ for(const side of [1,-1]){const body=side===1?Math.max(b.o,b.c):Math.min(b.o,b.c),tip=side===1?b.h:b.l;if(Math.abs(tip-body)>=unit&&Math.abs(tip-b.c)>=unit){events.push(['New unfilled wick',side,tip]);wicks.push({i,side,target:tip});}}
+ for(const side of [1,-1])if(new Set(events.filter(e=>e[0]!=='Baseline'&&e[1]===side).map(e=>e[0])).size>=2)events.push(['Multiple confirmations',side]);
+ const close=b.t+step;if(close<start)continue;const period=close<data.split?'TRAIN':'RESEARCH 2',hour=new Date(close).getUTCHours(),session=hour<7?'00–07':hour<13?'07–13':hour<21?'13–21':'21–24';
+ let max=b.c,min=b.c;
+ for(let h=1;h<=40&&i+h<bars.length;h++){const f=bars[i+h];if(f.t!==b.t+h*step||(period==='TRAIN'&&f.t+step>=data.split))break;max=Math.max(max,f.h);min=Math.min(min,f.l);if(![5,10,20,40].includes(h))continue;
+ for(const [event,side,target] of events){const ret=(side*(f.c-b.c)-data.cost)/unit,mfe=(side===1?max-b.c:b.c-min)/unit,mae=(side===1?b.c-min:max-b.c)/unit,hit=target===undefined?null:side===1?max>=target:min<=target;add(period,session,event,side,h,ret,mfe,mae,hit);}}
+ }
+ for(const s of stats.values()){const base=stats.get([s.period,s.session,'Baseline',s.side,s.h].join('|'));rows.push({...s,minutes,mean:s.sum/s.n,edge:base?s.sum/s.n-base.sum/base.n:null,mfe:s.mfe/s.n,mae:s.mae/s.n,positive:100*s.positive/s.n,hit:s.targets?100*s.hits/s.targets:null});}
+ self.postMessage({progress:[5,15,60].indexOf(minutes)+1,total:3});
+ }
+ return {research:rows};
 }
