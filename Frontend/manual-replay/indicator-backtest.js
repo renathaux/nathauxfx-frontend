@@ -12,6 +12,7 @@ $('form').addEventListener('submit',async e=>{
  let worker;
  try {
  const start=new Date($('start').value+'T00:00:00Z'),end=new Date($('end').value+'T00:00:00Z');
+ if(!Number.isFinite(+start)||!Number.isFinite(+end)||start.toISOString().slice(0,10)!==$('start').value||end.toISOString().slice(0,10)!==$('end').value)throw Error('Enter valid dates in YYYY-MM-DD format.');
  if(!(end>start))throw Error('End must be after start.');
  const gap=Number($('gap').value),cost=Number($('cost').value),filters={structure:$('structure').checked,major:$('major').checked,minGap:$('minGap').checked?gap:0,retest:$('retest').checked,session:$('session').checked};
  const rr=Number($('rr').value),capital=Number($('capital').value),risk=Number($('risk').value)/100;
