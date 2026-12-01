@@ -2,23 +2,31 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let ledger=[];
+function summarize(trades,capital,risk,cost){let balance=capital,peak=capital,dd=0,net=0,win=0,loss=0,n=0;for(const t of trades){if(t.r===null)continue;const r=t.r-cost/t.risk;n++;net+=r;win+=Math.max(0,r);loss+=Math.max(0,-r);balance*=Math.max(0,1+risk*r);peak=Math.max(peak,balance);dd=Math.max(dd,(peak-balance)/peak*100);}return [n,net.toFixed(2),loss?(win/loss).toFixed(2):win?'∞':'—',((balance/capital-1)*100).toFixed(2)+'%',dd.toFixed(2)+'%'];}
+function table(id,rows){const root=$(id);root.replaceChildren();const t=document.createElement('table');for(const [i,row] of rows.entries()){const tr=document.createElement('tr');for(const v of row){const td=document.createElement(i?'td':'th');td.textContent=v;tr.append(td);}t.append(tr);}root.append(t);}
+$('symbol').addEventListener('change',()=>{$('gap').value=$('symbol').value==='XAUUSD'?'0.1':'0.0001';});
 $('end').value=new Date().toISOString().slice(0,10);
 $('start').value=new Date(Date.now()-365*86400000).toISOString().slice(0,10);
 $('form').addEventListener('submit',async e=>{
- e.preventDefault(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[];
+ e.preventDefault(); $('run').disabled=true; $('download').disabled=true; $('metrics').replaceChildren(); $('trades').replaceChildren(); ledger=[]; $('breakdown').replaceChildren();$('comparison').replaceChildren();
  let worker;
  try {
  const start=new Date($('start').value+'T00:00:00Z'),end=new Date($('end').value+'T00:00:00Z');
  if(!(end>start))throw Error('End must be after start.');
+ const gap=Number($('gap').value),cost=Number($('cost').value),filters={structure:$('structure').checked,major:$('major').checked,minGap:$('minGap').checked?gap:0,retest:$('retest').checked,session:$('session').checked};
  const rr=Number($('rr').value),capital=Number($('capital').value),risk=Number($('risk').value)/100;
  $('status').textContent='Loading historical candles…';
  const history=await window.ManualReplayApi.loadHistory({symbol:$('symbol').value,timeframe:'5m',start:new Date(start.getTime()-30*86400000).toISOString(),end:end.toISOString()});
  const signalStartIndex=history.candles.findIndex(c=>Date.parse(c.timestamp)>=start.getTime());
  if(signalStartIndex<0)throw Error('No candles in test period.');
  $('status').textContent='Calculating '+(history.candles.length-signalStartIndex).toLocaleString()+' candles…';
- worker=new Worker('/manual-replay/indicator-backtest-worker.js?v=1');
- const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);worker.onerror=e=>reject(Error(e.message));worker.postMessage({candles:history.candles,signalStartIndex,rr});});
+ worker=new Worker('/manual-replay/indicator-backtest-worker.js?v=2');
+ const result=await new Promise((resolve,reject)=>{worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);worker.onerror=e=>reject(Error(e.message));worker.postMessage({candles:history.candles,signalStartIndex,rr,filters,gap,compare:$('compare').checked});});
  ledger=result.trades;
+ const header=['Group','Closed trades','Net R after costs','Net PF','Return','Closed DD'];
+ const groups=new Map();for(const t of ledger){const hour=new Date((t.entryTime+300)*1000).getUTCHours();const keys=['All',t.side,'UTC hour '+hour,'M15 '+t.structure,'UTC session '+(hour<7?'00–07':hour<13?'07–13':hour<21?'13–21':'21–24'),'FVG '+(t.fvg.high-t.fvg.low>=gap?'≥ threshold':'below threshold'),'SL '+(t.risk>=gap*5?'≥ 5× threshold':'below 5× threshold')];for(const k of keys){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}}
+ table('breakdown',[header,...Array.from(groups,([k,v])=>[k,...summarize(v,capital,risk,cost)])]);
+ if(result.variants.length)table('comparison',[header,...result.variants.map(v=>[v.name,...summarize(v.trades,capital,risk,cost)]),['Selected combination',...summarize(ledger,capital,risk,cost)]]);
  let balance=capital,peak=capital,dd=0,conservative=capital;
  for(const t of ledger){if(t.result==='WIN'||t.result==='LOSS'){balance*=1+risk*t.r;peak=Math.max(peak,balance);dd=Math.max(dd,(peak-balance)/peak*100);}if(t.result==='AMBIGUOUS')conservative*=1-risk;else if(t.r!==null)conservative*=1+risk*t.r;}
  const s=result.stats;
