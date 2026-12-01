@@ -26,6 +26,19 @@
 
   function create(options = {}) {
     const config = { ...DEFAULTS, ...options };
+    let m15=[], bucket=[], bias='NEUTRAL', high=null, low=null;
+    function structure(c){
+      const key=Math.floor(c.time/900)*900;
+      if(bucket.length && Math.floor(bucket[0].time/900)*900!==key) bucket=[];
+      bucket.push(c);
+      if(c.time!==key+600)return;
+      if(bucket.length!==3||bucket[0].time!==key||bucket[1].time!==key+300){bucket=[];return;}
+      const b={high:Math.max(...bucket.map(x=>x.high)),low:Math.min(...bucket.map(x=>x.low)),close:c.close};bucket=[];
+      if(high!==null&&b.close>high)bias='BUY';else if(low!==null&&b.close<low)bias='SELL';
+      m15.push(b);if(m15.length>5)m15.shift();if(m15.length===5){const p=m15[2],others=m15.filter((_,i)=>i!==2);if(others.every(x=>p.high>x.high))high=p.high;if(others.every(x=>p.low<x.low))low=p.low;}
+    }
+    function session(c){const d=new Date((c.time+300)*1000);const hour=d.getUTCHours();return hour>=7&&hour<21;}
+    function permitted(setup,c){return (!config.structure||bias===setup.side)&&(!config.session||session(c))&&(!config.retest||setup.retested)&&(!config.minGap||setup.fvg.high-setup.fvg.low>=config.minGap);}
     const state = {
       candles: [], markers: [], trades: [], zones: [], setup: null,
       swingHigh: null, swingLow: null, lastSignal: null,
@@ -37,6 +50,7 @@
       state.setup = null; state.swingHigh = null; state.swingLow = null;
       state.lastSignal = null; state.equityR = 0; state.peakR = 0; state.maxDrawdownR = 0;
       state.signalStartIndex = 0;
+      m15=[];bucket=[];bias='NEUTRAL';high=null;low=null;
     }
 
     function marker(candle, position, color, shape, text) {
@@ -44,7 +58,7 @@
     }
 
     function updatePivots(index) {
-      const right = Math.max(1, Number(config.pivotBars) || 2);
+      const right = config.major ? 5 : Math.max(1, Number(config.pivotBars) || 2);
       const pivotIndex = index - right;
       if (pivotIndex < right) return;
       const pivot = state.candles[pivotIndex];
@@ -85,6 +99,7 @@
       const index = state.candles.length;
       const previous = state.candles[index - 1];
       state.candles.push(candle);
+      structure(candle);
       for (const zone of state.zones) {
         if (zone.endIndex !== null) continue;
         if (zone.side === 'BUY' ? candle.low <= zone.low : candle.high >= zone.high) zone.endIndex = index;
@@ -96,6 +111,7 @@
 
       if (state.setup) {
         const setup = state.setup;
+        if(setup.fvg && index>setup.fvgIndex && candle.low<=setup.fvg.high && candle.high>=setup.fvg.low)setup.retested=true;
         setup.extreme = setup.side === 'BUY'
           ? Math.min(setup.extreme, candle.low)
           : Math.max(setup.extreme, candle.high);
@@ -116,13 +132,13 @@
           const entry = candle.close;
           const stop = setup.side === 'BUY' ? setup.extreme : setup.extreme;
           const risk = Math.abs(entry - stop);
-          if (risk > 0) {
+          if (risk > 0 && permitted(setup,candle)) {
             const rr = Math.max(0.5, Number(config.rr) || DEFAULTS.rr);
             const target = setup.side === 'BUY' ? entry + risk * rr : entry - risk * rr;
             const trade = {
               id: state.trades.length + 1, side: setup.side, entry, sl: stop, tp: target,
               rr, risk, entryIndex: index, entryTime: candle.time, result: null, r: null,
-              sweepPrice: setup.sweepPrice, fvg: setup.fvg,
+              sweepPrice: setup.sweepPrice, fvg: setup.fvg, structure: bias,
             };
             state.trades.push(trade);
             marker(candle, setup.side === 'BUY' ? 'belowBar' : 'aboveBar',
