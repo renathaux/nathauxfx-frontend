@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v5){self.postMessage(v5(data));return;}
  if(data.v4){self.postMessage(v4(data));return;}
  if(data.optimize){self.postMessage(optimize(data));return;}
  const run=filters=>{const engine=self.NathauxReplayIndicator.create({rr:data.rr,...filters});const result=engine.sync(data.candles,{signalStartIndex:data.signalStartIndex});return {trades:result.trades,stats:result.stats};};
@@ -66,4 +67,48 @@ function v4(data){
  for(const config of configs){const train=run(start,split,config),a=run(start,mid,config),b=run(mid,split,config);const ok=train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8&&a.ret>0&&b.ret>0;rows.push({config,train,score:ok?Math.min(a.pf,b.pf):-Infinity,gap:config.engine==='reversal'?data.gap:0});self.postMessage({progress:rows.length,total:configs.length});}
  rows.sort((a,b)=>b.score-a.score||b.train.pf-a.train.pf);const finalists=rows.filter(x=>Number.isFinite(x.score));for(const x of finalists)x.validation=run(split,bars.length,x.config);
  return {rows,years,validationYears,total:configs.length,qualified:finalists.length,finalists:finalists.length};
+}
+
+function v5(data){
+ const bars=data.candles.map(c=>({t:Date.parse(c.timestamp),o:+c.open,h:+c.high,l:+c.low,c:+c.close}));
+ const split=bars.findIndex(c=>c.t>=data.split),start=data.signalStartIndex;
+ if(split<=start||split>=bars.length)throw Error('Invalid validation split');
+ const year=365.25*86400000,years=(bars[split].t-bars[start].t)/year,validationYears=(bars.at(-1).t-bars[split].t)/year;
+ function run(from,to,cfg){
+ let active=null, trades=[], ema=0,slow=0;
+ for(let i=Math.max(0,from-200);i<to;i++){
+ const b=bars[i],p=bars[i-1];ema=ema?ema+(b.c-ema)*2/21:b.c;slow=slow?slow+(b.c-slow)*2/81:b.c;
+ if(active){const stop=active.side===1?b.l<=active.sl:b.h>=active.sl,target=active.side===1?b.h>=active.tp:b.l<=active.tp;if(stop||target){trades.push({...active,r:stop?-1:2});active=null;}else continue;}
+ if(i<from||i<cfg.lookback+2||!p)continue;
+ const hour=new Date(b.t+300000).getUTCHours();if(hour<7||hour>=21)continue;
+ const h=bars.slice(i-cfg.lookback,i-1),hi=Math.max(...h.map(x=>x.h)),lo=Math.min(...h.map(x=>x.l)),width=hi-lo,atr=h.reduce((s,x)=>s+x.h-x.l,0)/h.length;
+ if(!(atr>0&&width>=atr*4&&Math.abs(ema-slow)<=atr*cfg.flat))continue;
+ if(p.c<lo||p.c>hi||b.c<lo||b.c>hi)continue;
+ const buy=p.c<p.o&&b.c>b.o&&b.o<=p.c&&b.c>=p.o&&Math.min(p.l,b.l)<=lo+width*.2;
+ const sell=p.c>p.o&&b.c<b.o&&b.o>=p.c&&b.c<=p.o&&Math.max(p.h,b.h)>=hi-width*.2;
+ const side=buy?1:sell?-1:0;if(!side)continue;
+ const sl=side===1?Math.min(p.l,b.l)-atr*.15:Math.max(p.h,b.h)+atr*.15,risk=Math.abs(b.c-sl);
+ if(risk<Math.max(atr*.5,data.cost*cfg.costRatio)||risk>atr*4)continue;
+ const tp=b.c+side*2*risk;if(side===1?tp>hi:tp<lo)continue;
+ // A historical wick tip toward the target must not have been revisited by any later bar.
+ let wick=false;
+ for(let j=i-cfg.lookback;j<i-1;j++){const w=bars[j],tip=side===1?w.h:w.l,body=side===1?Math.max(w.o,w.c):Math.min(w.o,w.c);if(Math.abs(tip-body)<atr*.3||(side===1?tip<tp:tip>tp))continue;let filled=false;for(let k=j+1;k<=i;k++){if(side===1?bars[k].h>=tip:bars[k].l<=tip){filled=true;break;}}if(!filled){wick=true;break;}}
+ if(cfg.wick&&!wick)continue;
+ active={side,sl,tp,risk,t:b.t,hour};
+ }
+ return trades;
+ }
+ function metric(ts,cost){let e=1,p=1,dd=0,g=0,l=0;for(const t of ts){const r=t.r-cost/t.risk;e*=Math.max(0,1+data.risk*r);p=Math.max(p,e);dd=Math.max(dd,1-e/p);g+=Math.max(0,r);l+=Math.max(0,-r);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(e-1)*100,dd:dd*100};}
+ const rows=[],total=36;
+ for(const lookback of [24,48,96])for(const flat of [.5,1,2])for(const costRatio of [3,6])for(const wick of [true,false]){
+ const config={engine:'wick range',rr:2,lookback,flat,costRatio,wick},ts=run(start,split,config),train=metric(ts,data.cost),gross=metric(ts,0);
+ const qualified=train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8;
+ rows.push({config,train,gross,gap:0,score:qualified?train.pf:-Infinity});self.postMessage({progress:rows.length,total});
+ }
+ rows.sort((a,b)=>b.score-a.score||b.train.pf-a.train.pf);
+ const finalists=rows.filter(x=>Number.isFinite(x.score));for(const x of finalists)x.validation=metric(run(split,bars.length,x.config),data.cost);
+ const best=rows[0],ts=run(start,split,best.config),groups=new Map();
+ for(const t of ts){for(const k of ['All','Month '+new Date(t.t).toISOString().slice(0,7),t.hour<13?'UTC 07–13':'UTC 13–21']){if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}}
+ const diagnostics=Array.from(groups,([k,v])=>({k,gross:metric(v,0),net:metric(v,data.cost),avgRisk:v.reduce((s,t)=>s+t.risk,0)/v.length,winRate:v.filter(t=>t.r>0).length/v.length*100}));
+ return {rows,years,validationYears,total,qualified:finalists.length,finalists:finalists.length,diagnostics};
 }
