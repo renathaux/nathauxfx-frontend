@@ -214,5 +214,38 @@ function v8(data){
  for(const s of stats.values()){const base=stats.get([s.period,s.session,'Baseline',s.side,s.h].join('|'));rows.push({...s,minutes,mean:s.sum/s.n,edge:base?s.sum/s.n-base.sum/base.n:null,mfe:s.mfe/s.n,mae:s.mae/s.n,positive:100*s.positive/s.n,hit:s.targets?100*s.hits/s.targets:null});}
  self.postMessage({progress:[5,15,60].indexOf(minutes)+1,total:3});
  }
- return {research:rows};
+ return {research:rows,wickRace:wickRace(data,raw,unit)};
+}
+
+function wickRace(data,raw,unit){
+ const stats=new Map(),start=raw[data.signalStartIndex].t;
+ for(const minutes of [5,15,60]){
+ const n=minutes/5,step=minutes*60000;let bucket=null;
+ for(let i=0;i<raw.length;i++){const b=raw[i],t=Math.floor(b.t/step)*step;
+ if(!bucket||bucket.t!==t)bucket={...b,t,n:0,valid:true};
+ if(b.t!==t+bucket.n*300000)bucket.valid=false;
+ bucket.n++;bucket.h=Math.max(bucket.h,b.h);bucket.l=Math.min(bucket.l,b.l);bucket.c=b.c;
+ if(!bucket.valid||bucket.n!==n||t+step<start)continue;
+ const close=t+step,period=close<data.split?'TRAIN':'RESEARCH 2',hour=new Date(close).getUTCHours(),session=hour<7?'00–07':hour<13?'07–13':hour<21?'13–21':'21–24';
+ for(const side of [1,-1]){
+ const target=side===1?bucket.h:bucket.l,body=side===1?Math.max(bucket.o,bucket.c):Math.min(bucket.o,bucket.c),entry=bucket.c,distance=side*(target-entry);
+ if(Math.abs(target-body)<unit||distance<unit)continue;
+ for(const rr of [0.5,1,1.5,2,3]){
+ const risk=distance/rr,stop=entry-side*risk;
+ if(risk<3*unit||distance<=data.cost)continue;
+ let outcome=null,ambiguous=false,last=entry;
+ for(let j=1;j<=40*n;j++){
+ const f=raw[i+j];if(!f||f.t!==b.t+j*300000||(period==='TRAIN'&&f.t+300000>=data.split)){outcome=null;break;}
+ last=f.c;const hit=side===1?f.h>=target:f.l<=target,loss=side===1?f.l<=stop:f.h>=stop;
+ if(hit||loss){ambiguous=hit&&loss;outcome=loss?'stop':'target';break;}
+ if(j===40*n)outcome='timeout';
+ }
+ const key=[period,minutes,session,side,rr].join('|');let s=stats.get(key);if(!s){s={period,minutes,session,side,rr,n:0,target:0,stop:0,timeout:0,censored:0,ambiguous:0,sum:0,risk:0,distance:0,gain:0,loss:0};stats.set(key,s);}
+ if(!outcome){s.censored++;continue;}
+ s.n++;s[outcome]++;s.ambiguous+=Number(ambiguous);const net=(outcome==='target'?distance:outcome==='stop'?-risk:side*(last-entry))-data.cost;s.sum+=net/unit;s.risk+=risk/unit;s.distance+=distance/unit;s.gain+=Math.max(0,net/risk);s.loss+=Math.max(0,-net/risk);
+ }
+ }
+ }
+ }
+ return [...stats.values()].filter(s=>s.n).map(s=>({...s,mean:s.sum/s.n,avgRisk:s.risk/s.n,avgTarget:s.distance/s.n,pf:s.loss?s.gain/s.loss:null}));
 }
