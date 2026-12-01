@@ -38,6 +38,11 @@
       m15.push(b);if(m15.length>5)m15.shift();if(m15.length===5){const p=m15[2],others=m15.filter((_,i)=>i!==2);if(others.every(x=>p.high>x.high))high=p.high;if(others.every(x=>p.low<x.low))low=p.low;}
     }
     function session(c){const d=new Date((c.time+300)*1000);const hour=d.getUTCHours();return hour>=7&&hour<21;}
+    function confirms(setup,previous,candle){
+      if(config.confirmation==='retest')return setup.retested && (setup.side==='BUY'?candle.close>setup.fvg.high:candle.close<setup.fvg.low);
+      if(config.confirmation==='directional')return setup.side==='BUY'?candle.close>candle.open&&candle.close>previous.high:candle.close<candle.open&&candle.close<previous.low;
+      return bodyEngulfs(previous,candle,setup.side);
+    }
     function permitted(setup,c){return (!config.structure||bias===setup.side)&&(!config.session||session(c))&&(!config.retest||setup.retested)&&(!config.minGap||setup.fvg.high-setup.fvg.low>=config.minGap);}
     const state = {
       candles: [], markers: [], trades: [], zones: [], setup: null,
@@ -128,7 +133,7 @@
             state.zones.push({ ...setup.fvg, side: setup.side, startIndex: index - 2, confirmedIndex: index, endIndex: null });
           }
         } else if (setup.fvgIndex != null && index > setup.fvgIndex && previous &&
-          index - setup.fvgIndex <= config.setupWindow && bodyEngulfs(previous, candle, setup.side)) {
+          index - setup.fvgIndex <= config.setupWindow && confirms(setup,previous,candle)) {
           const entry = candle.close;
           const stop = setup.side === 'BUY' ? setup.extreme : setup.extreme;
           const risk = Math.abs(entry - stop);
