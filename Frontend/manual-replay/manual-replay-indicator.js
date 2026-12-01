@@ -59,12 +59,13 @@
     }
 
     function resolveTrades(candle, index) {
-      for (const trade of state.trades) {
+      for (const trade of state.trades.slice(-1)) {
         if (trade.result || index <= trade.entryIndex) continue;
         const stopHit = trade.side === 'BUY' ? candle.low <= trade.sl : candle.high >= trade.sl;
         const targetHit = trade.side === 'BUY' ? candle.high >= trade.tp : candle.low <= trade.tp;
         if (stopHit && targetHit) {
           trade.result = 'AMBIGUOUS';
+          trade.exitIndex = index;
           continue;
         }
         if (stopHit || targetHit) {
@@ -134,7 +135,7 @@
         }
       }
 
-      const hasOpenTrade = state.trades.some((trade) => !trade.result);
+      const hasOpenTrade = Boolean(state.trades.length && !state.trades[state.trades.length - 1].result);
       if (!state.setup && !hasOpenTrade && previous) {
         const low = state.swingLow;
         const high = state.swingHigh;
@@ -179,6 +180,7 @@
       const grossLossR = losses.length;
       const activeTrade = [...state.trades].reverse().find((trade) => !trade.result) || null;
       return {
+        trades: state.trades.map(trade => ({ ...trade })),
         markers: state.markers.slice(),
         zones: state.zones.map(zone => ({ ...zone })),
         activeTrade: activeTrade ? { ...activeTrade } : null,
