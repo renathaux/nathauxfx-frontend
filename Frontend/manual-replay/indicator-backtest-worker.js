@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v13){self.postMessage(v13(data));return;}
  if(data.v12){self.postMessage(v12(data));return;}
  if(data.v11||data.v10){self.postMessage(v9(data));return;}
  if(data.v9){self.postMessage(v9(data));return;}
@@ -364,4 +365,20 @@ function v12(data){
  const years=(data.split-b[start].t)/31557600000,validationYears=(b.at(-1).t+300000-data.split)/31557600000,rows=[];
  for(let engine=0;engine<8;engine++)for(const rr of [1.5,2,3])for(const mult of [1,2]){const a=run(start,split,engine,rr,mult),z=run(split,b.length,engine,rr,mult),train=metric(a),research=metric(z),yearly=[];for(const [period,ts,from,to] of [['TRAIN',a,start,split],['RESEARCH 2',z,split,b.length]])for(let year=new Date(b[from].t).getUTCFullYear();year<=new Date(b[to-1].t).getUTCFullYear();year++)yearly.push({period,year,...metric(ts.filter(t=>t.year===year))});const ty=yearly.filter(x=>x.period==='TRAIN'),score=Math.min(...ty.map(x=>x.pf));rows.push({engine:names[engine],rr,mult,train,research,yearly,score,qualified:train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8&&ty.every(x=>x.ret>0)});self.postMessage({progress:rows.length,total:48});}
  rows.sort((a,b)=>Number(b.qualified)-Number(a.qualified)||b.score-a.score||b.train.pf-a.train.pf);return {v12:rows,years,validationYears};
+}
+
+function v13(data){
+ const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),unit=data.symbol==='XAUUSD'?.1:.0001,start=raw[data.signalStartIndex].t;
+ let gaps=0;for(let i=0;i<raw.length;i++){const q=raw[i];if(!Object.values(q).every(Number.isFinite)||q.h<Math.max(q.o,q.c,q.l)||q.l>Math.min(q.o,q.c)||i&&q.t<=raw[i-1].t)throw Error('Invalid OHLC or timestamp at '+i);if(i&&q.t-raw[i-1].t!==300000)gaps++;}
+ const rows=[],audit={bars:raw.length,gaps},series={};
+ for(const n of [1,3,6,12]){const out=[];for(let i=0;i+n<=raw.length;){const q=raw[i],a=raw.slice(i,i+n);if(q.t%(n*300000)===0&&a.every((x,j)=>x.t===q.t+j*300000)){out.push({t:q.t+n*300000,o:q.o,h:Math.max(...a.map(x=>x.h)),l:Math.min(...a.map(x=>x.l)),c:a.at(-1).c,idx:i+n-1});i+=n;}else i++;}series[n]=out;}
+ const h1=series[12],bias=[];let hi=null,lo=null,dir=0;for(let i=0;i<h1.length;i++){const q=h1[i];if(i>=4&&h1[i].t-h1[i-4].t===14400000){const p=h1[i-2],a=[h1[i-4],h1[i-3],h1[i-1],q];if(a.every(x=>p.h>x.h))hi=p.h;if(a.every(x=>p.l<x.l))lo=p.l;}if(hi!==null&&q.c>hi)dir=1;if(lo!==null&&q.c<lo)dir=-1;bias.push(dir);}
+ for(const n of [1,3,6,12]){const a=series[n],map=new Map(),wicks=[];let h=0,seed=123456789;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ function add(k,period,side,entry,stop,target,i){const risk=Math.abs(entry-stop);if(!(risk>=3*unit&&risk>=3*data.cost&&side*(target-entry)>=risk))return;let end=i+48*n;if(end>=raw.length||raw[end].t>=data.split&&raw[i].t<data.split)return;for(let j=i+1;j<=end;j++)if(raw[j].t!==raw[j-1].t+300000)return;let exit=raw[end].c,reason='timeout';for(let j=i+1;j<=end;j++){const q=raw[j],s=side===1?q.l<=stop:q.h>=stop,t=side===1?q.h>=target:q.l<=target;if(s||t){exit=s?stop:target;reason=s?'stop':'target';break;}}const r=side*(exit-entry)/risk,key=period+'|'+k;if(!map.has(key))map.set(key,{period,group:k,n:0,g:0,l:0,ng:0,nl:0,sum:0,hit:0});const m=map.get(key),net=r-data.cost/risk;m.n++;m.g+=Math.max(0,r);m.l+=Math.max(0,-r);m.ng+=Math.max(0,net);m.nl+=Math.max(0,-net);m.sum+=net;m.hit+=Number(reason==='target');}
+ for(let i=0;i<a.length;i++){const q=a[i],p=a[i-1];while(h+1<h1.length&&h1[h+1].t<=q.t)h++;for(let j=wicks.length-1;j>=0;j--)if(i-wicks[j].i>72||(wicks[j].side===1?q.h>=wicks[j].price:q.l<=wicks[j].price))wicks.splice(j,1);
+ if(i>=24&&q.t>=start&&q.t-a[i-24].t===24*n*300000){const hist=a.slice(i-24,i),high=Math.max(...hist.map(x=>x.h)),low=Math.min(...hist.map(x=>x.l)),atr=hist.reduce((s,x)=>s+x.h-x.l,0)/24,period=q.t<=data.split?'TRAIN':'RESEARCH 2',hour=new Date(q.t).getUTCHours(),reg=h1[h]?.t<=q.t?bias[h]:0;
+ if(atr>0&&high-low>=4*atr&&hour>=7&&hour<21)for(const side of [1,-1]){const edge=side===1?q.l<=low+.2*(high-low):q.h>=high-.2*(high-low),eng=side===1?q.c>q.o&&p.c<p.o&&q.o<=p.c&&q.c>=p.o:q.c<q.o&&p.c>p.o&&q.o>=p.c&&q.c<=p.o;if(!edge)continue;const stop=side===1?Math.min(low,q.l)-.1*atr:Math.max(high,q.h)+.1*atr,targets=wicks.filter(w=>w.side===side&&side*(w.price-q.c)>=Math.abs(q.c-stop)&&side*(w.price-q.c)<=4*Math.abs(q.c-stop)).sort((x,y)=>side*(x.price-y.price));if(!targets.length)continue;const target=targets[0].price,group=(side===1?'BUY':'SELL')+' / '+(reg===side?'aligned':reg===-side?'opposed':'neutral');if(eng){add('Engulf / All',period,side,q.c,stop,target,q.idx);add('Engulf / '+group,period,side,q.c,stop,target,q.idx);}if(random()<.25){add('Random edge / All',period,side,q.c,stop,target,q.idx);add('Random edge / '+group,period,side,q.c,stop,target,q.idx);}}
+ }if(q.h-Math.max(q.o,q.c)>=unit)wicks.push({i,side:1,price:q.h});if(Math.min(q.o,q.c)-q.l>=unit)wicks.push({i,side:-1,price:q.l});}
+ for(const m of map.values())rows.push({...m,tf:n===12?'H1':'M'+n*5,gross:m.l?m.g/m.l:null,net:m.nl?m.ng/m.nl:null,mean:m.sum/m.n});}
+ return {v13:rows,audit};
 }
