@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v15){self.postMessage(v15(data));return;}
  if(data.v14){self.postMessage(v14(data));return;}
  if(data.v13){self.postMessage(v13(data));return;}
  if(data.v12){self.postMessage(v12(data));return;}
@@ -419,4 +420,47 @@ function v14(data){
  for(const [period,ts] of [['TRAIN',train],['RESEARCH 2',research]])for(const y of [...new Set(ts.map(t=>new Date(t.t).getUTCFullYear()))])years.push({cfg,period,year:y,...metric(ts.filter(t=>new Date(t.t).getUTCFullYear()===y),cost)});
  }}
  return {v14:rows,years,diagnostics};
+}
+
+function v15(data){
+ const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),start=raw[data.signalStartIndex].t,unit=data.symbol==='XAUUSD'?.1:.0001;
+ for(let i=0;i<raw.length;i++){const q=raw[i];if(!Object.values(q).every(Number.isFinite)||q.h<Math.max(q.o,q.c,q.l)||q.l>Math.min(q.o,q.c)||i&&q.t<=raw[i-1].t)throw Error('Invalid OHLC at '+i);}
+ function aggregate(n){const a=[];for(let i=0;i+n<=raw.length;){const q=raw[i],b=raw.slice(i,i+n);if(q.t%(n*300000)===0&&b.every((x,j)=>x.t===q.t+j*300000)){a.push({t:q.t+n*300000,o:q.o,h:Math.max(...b.map(x=>x.h)),l:Math.min(...b.map(x=>x.l)),c:b.at(-1).c,i:i+n-1});i+=n;}else i++;}return a;}
+ // Complete buckets only; rolling history spans observed trading bars, not wall-clock hours.
+ const h=aggregate(data.biasTF===15?3:6),z=aggregate(6),bias=[];let hi=null,lo=null,dir=0;
+ for(let i=0;i<h.length;i++){const q=h[i];if(i>=4&&h[i].t-h[i-4].t===4*data.biasTF*60000){const p=h[i-2],a=[h[i-4],h[i-3],h[i-1],q];if(a.every(x=>p.h>x.h))hi=p.h;if(a.every(x=>p.l<x.l))lo=p.l;}if(hi!==null&&q.c>hi)dir=1;if(lo!==null&&q.c<lo)dir=-1;bias.push(dir);}
+ const zones=z.map((q,i)=>{if(i<24)return null;const a=z.slice(i-24,i),high=Math.max(...a.map(x=>x.h)),low=Math.min(...a.map(x=>x.l)),atr=a.reduce((s,x)=>s+x.h-x.l,0)/24;return atr>0&&high-low>=4*atr?{high,low,atr}:null;});
+ const rows=[],years=[],diagnostics=[];
+ for(const n of [1]){const a=aggregate(n),signals=[];let j=-1,k=-1,w=[],last=-1;
+ for(let i=1;i<a.length;i++){const q=a[i],p=a[i-1];while(j+1<h.length&&h[j+1].t<=q.t)j++;while(k+1<z.length&&z[k+1].t<=q.t){k++;const b=z[k];if(b.h-Math.max(b.o,b.c)>=unit)w.push({side:1,price:b.h,k});if(Math.min(b.o,b.c)-b.l>=unit)w.push({side:-1,price:b.l,k});}
+ // Remove targets touched by any subsequent M5 candle, including between completed M30 buckets.
+ for(let m=Math.max(last+1,0);m<=q.i;m++){const b=raw[m];w=w.filter(x=>k-x.k<=72&&(b.t<z[x.k].t||(x.side===1?b.h<x.price:b.l>x.price)));}last=q.i;
+ const zone=zones[k],side=bias[j],hour=new Date(q.t).getUTCHours();if(q.t<=start||!zone||!side||hour<7||hour>=21||q.t-p.t!==n*300000||q.t-z[k].t>=1800000)continue;
+ const {high,low,atr}=zone,edge=side===1?q.l<=low+.2*(high-low):q.h>=high-.2*(high-low);if(!edge)continue;
+ const engulf=side===1?q.c>q.o&&p.c<p.o&&q.o<=p.c&&q.c>=p.o:q.c<q.o&&p.c>p.o&&q.o>=p.c&&q.c<=p.o;
+ const rejection=side===1?q.c>q.o&&Math.min(q.o,q.c)-q.l>=Math.abs(q.c-q.o):q.c<q.o&&q.h-Math.max(q.o,q.c)>=Math.abs(q.c-q.o);
+ const br=side===1?q.c>p.h:q.c<p.l,stop=side===1?Math.min(low,q.l)-.1*atr:Math.max(high,q.h)+.1*atr,risk=Math.abs(q.c-stop);
+ if(risk<=0)continue;
+ const targets=w.filter(x=>x.side===side&&side*(x.price-q.c)>0).map(x=>x.price).sort((x,y)=>side*(x-y));if(!targets.length)continue;
+ signals.push({i:q.i,t:q.t,side,entry:q.c,stop,risk,targets,engulf,rejection,break:br,atr,high,low});}
+ diagnostics.push({tf:'M'+n*5,signals:signals.length,h1:h.length,m30:z.length});
+ function metric(ts,cost){let eq=1,peak=1,dd=0,g=0,l=0,win=0;for(const t of ts){const r=t.r-cost/t.risk;g+=Math.max(0,r);l+=Math.max(0,-r);win+=r>0;eq*=Math.max(0,1+data.risk*r);peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(eq-1)*100,dd:dd*100,win:ts.length?100*win/ts.length:0};}
+ for(const side of [1,-1])for(const confirmation of ['edge','engulf'])for(const entryMode of ['market','limit'])for(const stopMode of ['structure','volatility'])for(const protect of [false,true]){
+ const cfg={tf:'M'+n*5,side:side===1?'BUY':'SELL',confirmation,entryMode,stopMode,protect,biasTF:data.biasTF,rr:1.5};
+
+ function run(from,to){const ts=[];let busy=-1;for(const s of signals){if(s.t<=from||s.t>=to||s.i<=busy||s.side!==side||(confirmation==='engulf'&&!s.engulf))continue;
+ const entry=entryMode==='market'?s.entry:s.entry-side*.25*s.atr,stop=stopMode==='structure'?s.stop:entry-side*s.atr,risk=side*(entry-stop);
+ if(risk<Math.max(5*unit,3*data.cost)||risk>4*s.atr)continue;
+ const target=s.targets.find(x=>side*(x-entry)>=1.5*risk&&side*(x-entry)<=4*risk);if(target===undefined)continue;
+ let fill=s.i,filled=entryMode==='market';if(!filled){for(let m=s.i+1;m<=s.i+6&&m<raw.length;m++){const q=raw[m];busy=m;if(q.t>=to||q.t!==raw[m-1].t+300000)break;if(side*(q.o-stop)<=0||side*(q.o-target)>=0)break;if(side===1?q.l<=entry:q.h>=entry){fill=m;filled=true;break;}if(side===1?q.h>=target:q.l<=target)break;}}if(!filled)continue;
+ let exit=entry,idx=fill,activeStop=stop,partial=false,realized=0;
+ if(entryMode==='limit'&&(side===1?raw[fill].l<=stop:raw[fill].h>=stop)){exit=stop;}else for(let m=fill+1;m<raw.length&&m<=fill+48;m++){const q=raw[m];if(q.t>=to)break;idx=m;if(q.t!==raw[m-1].t+300000||side*(q.o-activeStop)<=0){exit=q.o;break;}if(side*(q.o-target)>=0){exit=target;break;}const sl=side===1?q.l<=activeStop:q.h>=activeStop,tp=side===1?q.h>=target:q.l<=target;if(sl||tp){exit=sl?activeStop:target;break;}if(protect&&!partial&&(side===1?q.h>=entry+risk:q.l<=entry-risk)){partial=true;realized=.5;activeStop=entry;}exit=q.c;}
+ busy=idx;ts.push({t:raw[fill].t,r:realized+(partial?.5:1)*side*(exit-entry)/risk,risk});}return ts;}
+
+ const train=run(start,data.split),research=run(data.split,Date.parse(data.candles.at(-1).timestamp)+300001),cost=data.cost;
+ const tr=metric(train,cost),re=metric(research,cost),annual=tr.n/((data.split-start)/31557600000),qualified=annual>=data.minAnnual&&tr.pf>=1.5&&tr.dd<=8;
+ rows.push({cfg,train:tr,research:re,grossTrain:metric(train,0).pf,grossResearch:metric(research,0).pf,annual,qualified});
+ for(const [period,ts] of [['TRAIN',train],['RESEARCH 2',research]])for(const y of [...new Set(ts.map(t=>new Date(t.t).getUTCFullYear()))])years.push({cfg,period,year:y,...metric(ts.filter(t=>new Date(t.t).getUTCFullYear()===y),cost)});
+ }}
+ return {v15:rows,years,diagnostics};
 }
