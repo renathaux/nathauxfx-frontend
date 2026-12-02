@@ -1,7 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
- if(data.v10){self.postMessage(v9(data));return;}
+ if(data.v11||data.v10){self.postMessage(v9(data));return;}
  if(data.v9){self.postMessage(v9(data));return;}
  if(data.v8){self.postMessage(v8(data));return;}
  if(data.v7){self.postMessage(v7(data));return;}
@@ -271,9 +271,10 @@ function v9(data){
  if(s.m===15&&p){const up=a.c>a.o&&a.l<=p.l&&a.c>p.l,down=a.c<a.o&&a.h>=p.h&&a.c<p.h;if(up||down)s.setup={side:up?1:-1,time,level:up?a.l:a.h};}
  for(const d of [1,-1]){const price=d===1?a.h:a.l,body=d===1?Math.max(a.o,a.c):Math.min(a.o,a.c);if(Math.abs(price-body)>=unit)s.wicks.push({side:d,price,time});}
  }
- const features=[];let atr=0;
+ const features=[];let atr=0,fast=0,slow=0,plus=0,minus=0,adx=0,atrBase=0;
  for(let i=0;i<bars.length;i++){const b=bars[i],p=bars[i-1]||b;const tr=Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c));atr=i?atr+(tr-atr)/14:tr;
- for(const s of states)update(s,b);
+ const oldFast=fast;fast=i?fast+(b.c-fast)*2/21:b.c;slow=i?slow+(b.c-slow)*2/81:b.c;atrBase=i?atrBase+(atr-atrBase)/100:atr;const up=b.h-p.h,down=p.l-b.l;plus+=( (up>down&&up>0?up:0)-plus)/14;minus+=((down>up&&down>0?down:0)-minus)/14;adx+=((plus+minus?100*Math.abs(plus-minus)/(plus+minus):0)-adx)/14;
+ for(const s of states)update(s,b);if(data.v11)for(const s of states)if(s.m!==5)s.wicks=s.wicks.filter(w=>w.time===b.t+300000||(w.side===1?b.h<w.price:b.l>w.price));
  const [m5,m15,h1]=states,time=b.t+300000,side=h1.event?.side||0,setup=m15.setup;
  const valid=side&&time-h1.event.time<=10*3600000&&setup?.side===side&&setup.time>=h1.event.time&&time-setup.time<=3600000;
  const engulf=side===1?b.c>b.o&&p.c<p.o&&b.o<=p.c&&b.c>=p.o:b.c<b.o&&p.c>p.o&&b.o>=p.c&&b.c<=p.o;
@@ -281,7 +282,7 @@ function v9(data){
  const swing=side===1?m5.lo:m5.hi;
  const sl=swing===null?null:swing-side*.15*atr;
  const targets=valid?[...m15.wicks,...h1.wicks].filter(w=>w.side===side&&w.time<time&&side*(w.price-b.c)>0).map(w=>w.price).sort((a,b)=>side*(a-b)):[];
- features.push(valid&&sl!==null?{side,sl,atr,engulf,br,targets,type:h1.event.type}:null);
+ features.push(valid&&sl!==null?{side,sl,atr,engulf,br,targets,type:h1.event.type,regime:Math.abs(fast-slow)<atr?'range':fast>slow?'uptrend':'downtrend',adx, slope:atr?(fast-oldFast)/atr:0,vol:atrBase?atr/atrBase:1,age:(time-h1.event.time)/3600000,displacement:atr?Math.abs(b.c-b.o)/atr:0}:null);
  }
  const split=bars.findIndex(b=>b.t>=data.split);if(split<=data.signalStartIndex)throw Error('Invalid split');
  const years=(data.split-start)/31557600000,validationYears=(bars.at(-1).t-data.split)/31557600000;
@@ -293,6 +294,19 @@ function v9(data){
  }return {ts,skipped};}
  function metric({ts,skipped}){let e=1,p=1,dd=0,g=0,l=0,w=0;for(const t of ts){e*=Math.max(0,1+data.risk*t.r);p=Math.max(p,e);dd=Math.max(dd,1-e/p);g+=Math.max(0,t.r);l+=Math.max(0,-t.r);w+=Number(t.r>0);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(e-1)*100,dd:dd*100,win:ts.length?100*w/ts.length:0,skipped};}
 
+ if(data.v11){
+ const rows=[],recovery=[],cfg={event:'sweep',confirmation:'break',minRR:2};
+ for(const [period,from,to] of [['TRAIN',data.signalStartIndex,split],['RESEARCH 2',split,bars.length]]){
+ const {ts}=run(from,to,cfg),map=new Map();
+ for(const t of ts){const f=features[t.i],side=t.side===1?'BUY':'SELL',reg=f.regime,str=f.adx<20?'ADX <20':f.adx<30?'ADX 20–30':'ADX >=30',vol=f.vol<.8?'Low relative ATR':f.vol>1.2?'High relative ATR':'Normal relative ATR',age=f.age<2?'Sweep age <2h':f.age<5?'Sweep age 2–5h':'Sweep age >=5h',disp=f.displacement>=1?'Body >=1 ATR':'Body <1 ATR',slope=f.slope>.05?'EMA rising':f.slope<-.05?'EMA falling':'EMA flat';
+ const keys=['All',side,reg,str,vol,age,disp,slope,...[reg,str,vol,age,disp,slope].map(k=>side+' / '+k),side+' / '+reg+' / '+str,side+' / '+reg+' / '+vol];
+ for(const k of keys){if(!map.has(k))map.set(k,[]);map.get(k).push(t);}
+ }
+ for(const [group,arr] of map)for(const cost of [0,.5,1,1.5]){let g=0,l=0,sum=0;for(const t of arr){const r=t.r+(data.cost-cost*unit)/t.risk;g+=Math.max(0,r);l+=Math.max(0,-r);sum+=r;}rows.push({period,group,cost,n:arr.length,pf:l?g/l:g?Infinity:0,mean:sum/arr.length,adequate:arr.length>=50});}
+ for(const horizon of [12,48,120]){let stops=0,complete=0,hit=0;for(const t of ts){if(t.reason!=='stop')continue;stops++;const end=t.exitIndex+horizon;if(end>=to)continue;let valid=true,reached=false;for(let j=t.exitIndex+1;j<=end;j++){if(bars[j].t!==bars[j-1].t+300000){valid=false;break;}if(t.side===1?bars[j].h>=t.tp:bars[j].l<=t.tp)reached=true;}if(valid){complete++;hit+=Number(reached);}}recovery.push({period,horizon,stops,complete,hit});}
+ }
+ return {v11:rows,recovery};
+ }
  if(data.v10){
  const groups=[],variants=[];
  const cfg={event:'sweep',confirmation:'break',minRR:2};
