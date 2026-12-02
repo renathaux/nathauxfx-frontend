@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v163){self.postMessage(v163(data));return;}
  if(data.v162){self.postMessage(v162(data));return;}
  if(data.v161){self.postMessage(v161(data));return;}
  if(data.v16){self.postMessage(v16(data));return;}
@@ -554,4 +555,44 @@ function v162(data){
  for(const mult of [2,5])for(const mode of ['close'])for(const [period,from,to] of [['TRAIN',start,data.split],['RESEARCH 2',data.split,end]]){const ts=run(from,to,mult,mode);for(const side of ['ALL','BUY','SELL']){const v=ts.filter(t=>side==='ALL'||t.side===(side==='BUY'?1:-1));rows.push({tf:d.tf,period,mult,mode,side,annual:v.length/((to-from)/31557600000),gross:metrics(v,0).pf,...metrics(v,data.cost)});}for(const y of [...new Set(ts.map(t=>new Date(t.t).getUTCFullYear()))])years.push({tf:d.tf,period,mult,mode,year:y,...metrics(ts.filter(t=>new Date(t.t).getUTCFullYear()===y),data.cost)});samples.push(...ts.slice(0,30).map(t=>({...t,tf:d.tf,period,mult,mode})));}
  diagnostics.push(d);
  }return {v16:rows,years,diagnostics,samples};
+}
+
+function v163(data){
+ const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),unit=data.symbol==='XAUUSD'?.1:.0001,start=data.start,end=data.end;
+ for(let i=0;i<raw.length;i++){const q=raw[i];if(!Object.values(q).every(Number.isFinite)||q.h<Math.max(q.o,q.c,q.l)||q.l>Math.min(q.o,q.c)||i&&q.t<=raw[i-1].t)throw Error('Invalid candle '+i);}
+ const rows=[],years=[],diagnostics=[],samples=[],research=[];
+ function metrics(ts,cost){let eq=1,peak=1,dd=0,g=0,l=0,w=0,rr=0;for(const t of ts){const r=t.r-cost/t.risk;g+=Math.max(0,r);l+=Math.max(0,-r);w+=r>0;rr+=t.rr;eq*=Math.max(0,1+data.risk*r);peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(eq-1)*100,dd:dd*100,win:ts.length?100*w/ts.length:0,rr:ts.length?rr/ts.length:0};}
+ for(const n of [1,3])for(const targetN of [...new Set([n,3,12])]){
+ const a=[];for(let i=0;i+n<=raw.length;){const q=raw[i],b=raw.slice(i,i+n);if(q.t%(n*300000)===0&&b.every((x,j)=>x.t===q.t+j*300000)){a.push({t:q.t+n*300000,o:q.o,h:Math.max(...b.map(x=>x.h)),l:Math.min(...b.map(x=>x.l)),c:b.at(-1).c,i:i+n-1});i+=n;}else i++;}
+ const targetBars=[];for(let j=0;j+targetN<=raw.length;){const b=raw.slice(j,j+targetN);if(b[0].t%(targetN*300000)===0&&b.every((x,k)=>x.t===b[0].t+k*300000)){targetBars.push({h:Math.max(...b.map(x=>x.h)),l:Math.min(...b.map(x=>x.l)),i:j+targetN-1,t:b[0].t});j+=targetN;}else j++;}let ti=0,major=[];const signals=[],d={tf:'M'+n*5+' → M'+targetN*5,bars:a.length,breaks:0,liquidity:0,noTarget:0,signals:0,gaps:0};let piv=[],levels=[],states={1:null,'-1':null},last=-1;
+ for(let i=0;i<a.length;i++){const q=a[i],p=a[i-1];if(p&&q.t-p.t!==n*300000){states={1:null,'-1':null};piv=[];levels=[];d.gaps++;}
+ // Track only levels already known at the start of each raw candle.
+ const touched=[];for(let m=last+1;m<=q.i;m++){const b=raw[m];major=major.filter(x=>m-x.i<=500*targetN&&(x.side===1?b.h<x.price:b.l>x.price));while(ti<targetBars.length&&targetBars[ti].i<=m){const k=ti++;if(k<4)continue;const v=targetBars[k-2],ns=targetBars.slice(k-4,k+1);if(ns[4].t-ns[0].t!==4*targetN*300000)continue;for(const side of [1,-1]){const price=side===1?v.h:v.l;if(ns.every((z,j)=>j===2||(side===1?z.h<price:z.l>price)))major.push({side,price,i:m});}}levels=levels.filter(x=>{if(i-x.i>500)return false;if(x.side===1?b.h>=x.price:b.l<=x.price){touched.push(x);return false;}return true;});}last=q.i;
+ for(const side of [1,-1]){let s=states[side];if(!s)continue;if(i-s.i>48||(side===1?q.l<=s.origin:q.h>=s.origin)){states[side]=null;continue;}
+ if(side===1?q.l<s.extreme:q.h>s.extreme){s.extreme=side===1?q.l:q.h;s.middleTime=q.t;}
+ if(side*(q.c-s.break)<=0&&touched.some(x=>x.side===-side&&x.i<s.pivot&&(side===1?x.price<s.break:x.price>s.break)))s.hit=true;
+ if(side*(q.c-s.break)>0){states[side]=null;if(q.t<start||q.t>=end)continue;d.breaks++;if(!s.hit||i<=s.i)continue;d.liquidity++;
+ const stop=s.origin-side*unit*.1,risk=side*(q.c-stop);if(!(risk>0))continue;
+ const targets=major.filter(x=>x.side===side&&side*(x.price-q.c)>0).sort((x,y)=>side*(x.price-y.price));if(!targets.length){d.noTarget++;continue;}
+ const hist=a.slice(Math.max(0,i-24),i);const span=hist.length?Math.max(...hist.map(b=>b.h))-Math.min(...hist.map(b=>b.l)):0;const travel=hist.reduce((sum,b,k)=>sum+(k?Math.abs(b.c-hist[k-1].c):0),0);const efficiency=hist.length===24&&travel>0?Math.abs(hist.at(-1).c-hist[0].c)/travel:0;const regime=efficiency>=.35?'Trend':efficiency<=.20?'Range':'Mixed';const edge=span>0&&(side===1?q.c>=Math.max(...hist.map(b=>b.h))-.15*span:q.c<=Math.min(...hist.map(b=>b.l))+.15*span);signals.push({regime,edge,t:q.t,i:q.i,side,entry:q.c,stop,targets:targets.map(x=>x.price),risk,origin:s.origin,break:s.break,middle:s.extreme,originTime:s.originTime,pivotTime:s.pivotTime,middleTime:s.middleTime,chart:a.slice(Math.max(0,s.originIndex-3),i+1).map(b=>({o:b.o,h:b.h,l:b.l,c:b.c,t:b.t}))});d.signals++;}
+ }
+ // Confirm a two-left/two-right pivot only after the second right candle closes.
+ if(i>=4&&q.t-a[i-4].t===4*n*300000){const b=a[i-2],neighbors=[a[i-4],a[i-3],a[i-1],q];for(const side of [1,-1]){const price=side===1?b.h:b.l;if(!neighbors.every(x=>side===1?x.h<price:x.l>price))continue;const prev=[...piv].reverse().find(x=>x.side===-side);if(prev&&prev.i<i-2&&side*(price-prev.price)>0){const extreme=side===1?Math.min(a[i-1].l,q.l):Math.max(a[i-1].h,q.h);states[side]={i,pivot:i-2,originIndex:prev.i,originTime:a[prev.i].t,pivotTime:b.t,middleTime:(side===1?a[i-1].l<q.l:a[i-1].h>q.h)?a[i-1].t:q.t,origin:prev.price,break:price,extreme,hit:false};}piv.push({side,price,i:i-2});if(piv.length>100)piv.shift();if(neighbors.slice(2).every(x=>side===1?x.h<price:x.l>price))levels.push({side,price,i});}}
+ if(q.h-Math.max(q.o,q.c)>=unit)levels.push({side:1,price:q.h,i});if(Math.min(q.o,q.c)-q.l>=unit)levels.push({side:-1,price:q.l,i});
+ }
+ function run(from,to,mult,mode){let busy=-1;const ts=[];for(const signal of signals){if(signal.t<from||signal.t>=to||signal.i<=busy)continue;const s={...signal};if(mode==='retest'){let filled=false;for(let j=s.i+1;j<=s.i+6*n&&j<raw.length;j++){const b=raw[j];if(b.t>=to||b.t!==raw[j-1].t+300000)break;if(s.side*(b.o-s.stop)<=0)break;if(s.side===1?b.l<=s.break:b.h>=s.break){s.entry=s.break;s.i=j;s.t=b.t+300000;s.risk=s.side*(s.entry-s.stop);if(s.risk>0){filled=true;s.fillStop=s.side===1?b.l<=s.stop:b.h>=s.stop;}break;}}if(!filled)continue;}s.target=s.targets.find(p=>s.side*(p-s.entry)>=mult*data.cost&&s.side*(p-s.entry)>0);if(s.target===undefined)continue;s.rr=s.side*(s.target-s.entry)/s.risk;if(s.fillStop){busy=s.i;ts.push({...s,exit:s.stop,reason:'stop',r:-1});continue;}let exit=s.entry,idx=s.i,reason='boundary';for(let m=s.i+1;m<raw.length;m++){const b=raw[m];if(b.t>=to)break;idx=m;if(s.side*(b.o-s.stop)<=0){exit=b.o;reason='stop';break;}if(s.side*(b.o-s.target)>=0){exit=s.target;reason='target';break;}const sl=s.side===1?b.l<=s.stop:b.h>=s.stop,tp=s.side===1?b.h>=s.target:b.l<=s.target;if(sl||tp){exit=sl?s.stop:s.target;reason=sl?'stop':'target';break;}exit=b.c;}if(idx===s.i)continue;busy=idx;ts.push({...s,exit,reason,r:s.side*(exit-s.entry)/s.risk});}return ts;}
+ for(const mult of [2,5])for(const mode of ['close'])for(const [period,from,to] of [['TRAIN',start,data.split],['RESEARCH 2',data.split,end]]){const ts=run(from,to,mult,mode);for(const side of ['ALL','BUY','SELL']){const v=ts.filter(t=>side==='ALL'||t.side===(side==='BUY'?1:-1));rows.push({tf:d.tf,period,mult,mode,side,annual:v.length/((to-from)/31557600000),gross:metrics(v,0).pf,...metrics(v,data.cost)});}for(const y of [...new Set(ts.map(t=>new Date(t.t).getUTCFullYear()))])years.push({tf:d.tf,period,mult,mode,year:y,...metrics(ts.filter(t=>new Date(t.t).getUTCFullYear()===y),data.cost)});samples.push(...ts.slice(0,30).map(t=>({...t,tf:d.tf,period,mult,mode})));}
+ for(const [period,from,to] of [['TRAIN',start,data.split],['RESEARCH 2',data.split,end]]){
+ const baseline=run(from,to,2,'close');const groups=new Map();
+ for(const s of baseline){const keys=['ALL',s.regime,s.edge?'Near prior range edge':'Away from prior range edge'];let original=false,after=0,max=0,stopped=false,complete=false;const outcomes=[.25,.5,1,1.5,2,3].map(rr=>({rr,exit:null}));let last=s.entry;
+ for(let j=s.i+1;j<raw.length&&j<=s.i+288;j++){const b=raw[j];if(b.t>=to)break;last=b.c;const stop=s.side*(b.o-s.stop)<=0||(s.side===1?b.l<=s.stop:b.h>=s.stop);if(stop){const exit=s.side*(b.o-s.stop)<=0?b.o:s.stop;for(const o of outcomes)if(o.exit===null)o.exit=exit;stopped=true;complete=true;break;}
+ const fav=s.side===1?b.h:b.l;max=Math.max(max,s.side*(fav-s.entry)/s.risk);if(original)after=Math.max(after,s.side*(fav-s.target)/s.risk);if(s.side*(fav-s.target)>=0)original=true;
+ for(const o of outcomes)if(o.exit===null&&max>=o.rr)o.exit=s.entry+s.side*o.rr*s.risk;if(j===s.i+288)complete=true;
+ }
+ if(!complete)continue;
+ for(const key of keys){if(!groups.has(key))groups.set(key,[]);groups.get(key).push({s,original,after,max,stopped,outcomes,last});}
+ }
+ for(const [group,obs] of groups){const n=obs.length,orig=obs.filter(x=>x.original);for(const rr of [.25,.5,1,1.5,2,3]){const rs=obs.map(x=>{const o=x.outcomes.find(y=>y.rr===rr);return x.s.side*((o.exit??x.last)-x.s.entry)/x.s.risk-data.cost/x.s.risk;});const g=rs.reduce((a,b)=>a+Math.max(0,b),0),l=rs.reduce((a,b)=>a+Math.max(0,-b),0);research.push({tf:d.tf,period,group,n,rr,hit:obs.filter(x=>x.max>=rr).length/n,stop:obs.filter(x=>x.stopped).length/n,original:orig.length,after:orig.length?orig.reduce((a,x)=>a+x.after,0)/orig.length:0,pf:l?g/l:g?Infinity:0,mean:rs.reduce((a,b)=>a+b,0)/n});}}
+ }diagnostics.push(d);
+ }return {v16:rows,years,diagnostics,samples,research};
 }
