@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.v12){self.postMessage(v12(data));return;}
  if(data.v11||data.v10){self.postMessage(v9(data));return;}
  if(data.v9){self.postMessage(v9(data));return;}
  if(data.v8){self.postMessage(v8(data));return;}
@@ -333,4 +334,34 @@ function v9(data){
  }
  const rows=[];for(const event of ['both','break','sweep'])for(const confirmation of ['engulfing','break'])for(const minRR of [1.5,2,3]){const cfg={event,confirmation,minRR},train=metric(run(data.signalStartIndex,split,cfg)),research=metric(run(split,bars.length,cfg));rows.push({cfg,train,research,qualified:train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8});self.postMessage({progress:rows.length,total:18});}
  rows.sort((a,b)=>Number(b.qualified)-Number(a.qualified)||(b.train.n>=30?b.train.pf:0)-(a.train.n>=30?a.train.pf:0));return {v9:rows,years,validationYears};
+}
+
+function v12(data){
+ const b=data.candles.map(c=>({t:Date.parse(c.timestamp),o:+c.open,h:+c.high,l:+c.low,c:+c.close})),start=data.signalStartIndex,split=b.findIndex(x=>x.t>=data.split);
+ if(split<=start||split>=b.length)throw Error('Invalid split');
+ if(!Number.isFinite(data.cost)||data.cost<0||!(data.risk>0&&data.risk<=.05))throw Error('Invalid cost or risk');
+ const unit=data.symbol==='XAUUSD'?.1:.0001, names=['Trend pullback','London breakout','Asian range reversal','Volatility expansion','Mean reversion','Momentum continuation','Failed breakout reversal','Liquidity sweep'];
+ const f=[];let fast=0,slow=0,atr=0,base=0,day=-1,ah=-Infinity,al=Infinity,ac=0,contiguous=0,ph=null,pl=null;
+ for(let i=0;i<b.length;i++){const q=b[i],p=b[i-1]||q,hour=new Date(q.t+300000).getUTCHours(),d=Math.floor(q.t/86400000),gap=i>0&&q.t!==p.t+300000;
+ contiguous=gap?1:contiguous+1;if(gap){ph=null;pl=null;}if(d!==day){day=d;ah=-Infinity;al=Infinity;ac=0;}
+ const prevFast=fast,prevAtr=atr;fast=i?fast+(q.c-fast)*2/21:q.c;slow=i?slow+(q.c-slow)*2/81:q.c;const tr=Math.max(q.h-q.l,Math.abs(q.h-p.c),Math.abs(q.l-p.c));atr=i?atr+(tr-atr)/14:tr;base=i?base+(atr-base)/100:atr;
+ if(new Date(q.t).getUTCHours()<7){ah=Math.max(ah,q.h);al=Math.min(al,q.l);ac++;}
+ if(i>=4&&contiguous>=5){const z=b[i-2],ns=[b[i-4],b[i-3],b[i-1],q];if(ns.every(x=>z.h>x.h))ph=z.h;if(ns.every(x=>z.l<x.l))pl=z.l;}
+ const signals=Array(8).fill(0);if(i>=100&&contiguous>=25&&atr>0&&hour>=7&&hour<21){const hist=b.slice(i-24,i),hi=Math.max(...hist.map(x=>x.h)),lo=Math.min(...hist.map(x=>x.l)),mean=hist.reduce((s,x)=>s+x.c,0)/24,sd=Math.sqrt(hist.reduce((s,x)=>s+(x.c-mean)**2,0)/24),dir=q.c>q.o?1:q.c<q.o?-1:0,trend=fast>slow&&fast>prevFast?1:fast<slow&&fast<prevFast?-1:0;
+ if(trend===1&&q.l<=fast&&q.c>fast&&dir===1)signals[0]=1;if(trend===-1&&q.h>=fast&&q.c<fast&&dir===-1)signals[0]=-1;
+ if(ac>=80&&hour<11){if(p.c<=ah&&q.c>ah)signals[1]=1;if(p.c>=al&&q.c<al)signals[1]=-1;}
+ if(ac>=80&&hour<13){if(q.l<al&&q.c>al&&dir===1)signals[2]=1;if(q.h>ah&&q.c<ah&&dir===-1)signals[2]=-1;}
+ if(prevAtr<base&&tr>=1.8*prevAtr&&Math.abs(q.c-q.o)>=atr){if(q.c>hi)signals[3]=1;if(q.c<lo)signals[3]=-1;}
+ if(sd>0&&Math.abs(fast-slow)<atr){if(p.c<mean-2*sd&&q.c>p.c&&dir===1)signals[4]=1;if(p.c>mean+2*sd&&q.c<p.c&&dir===-1)signals[4]=-1;}
+ if(trend===1&&q.c>hi&&dir===1)signals[5]=1;if(trend===-1&&q.c<lo&&dir===-1)signals[5]=-1;
+ if(q.h>hi&&q.c<hi&&dir===-1)signals[6]=-1;if(q.l<lo&&q.c>lo&&dir===1)signals[6]=1;
+ if(pl!==null&&q.l<pl&&q.c>pl&&dir===1)signals[7]=1;if(ph!==null&&q.h>ph&&q.c<ph&&dir===-1)signals[7]=-1;
+ }f.push({signals,atr});
+ }
+ function metric(ts){let e=1,p=1,dd=0,g=0,l=0,w=0;for(const t of ts){const r=t.r;g+=Math.max(0,r);l+=Math.max(0,-r);w+=Number(r>0);e*=Math.max(0,1+data.risk*r);p=Math.max(p,e);dd=Math.max(dd,1-e/p);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:(e-1)*100,dd:dd*100,win:ts.length?100*w/ts.length:0};}
+ function run(from,to,engine,rr,mult){let a=null,ts=[];for(let i=from;i<to;i++){const q=b[i];if(a){const gap=q.t!==b[i-1].t+300000,stop=a.side===1?q.l<=a.sl:q.h>=a.sl,hit=a.side===1?q.h>=a.tp:q.l<=a.tp;if(gap||stop||hit||i-a.i>=48||i===to-1){const exit=gap?q.o:stop?(a.side===1?Math.min(q.o,a.sl):Math.max(q.o,a.sl)):hit?a.tp:q.c;ts.push({year:new Date(b[a.i].t).getUTCFullYear(),r:(a.side*(exit-a.entry)-data.cost)/a.risk});a=null;}continue;}
+ const side=f[i].signals[engine],risk=Math.max(mult*f[i].atr,5*unit,5*data.cost);if(!side||i===to-1||risk>4*f[i].atr)continue;a={i,side,risk,entry:q.c,sl:q.c-side*risk,tp:q.c+side*rr*risk};}return ts;}
+ const years=(data.split-b[start].t)/31557600000,validationYears=(b.at(-1).t+300000-data.split)/31557600000,rows=[];
+ for(let engine=0;engine<8;engine++)for(const rr of [1.5,2,3])for(const mult of [1,2]){const a=run(start,split,engine,rr,mult),z=run(split,b.length,engine,rr,mult),train=metric(a),research=metric(z),yearly=[];for(const [period,ts,from,to] of [['TRAIN',a,start,split],['RESEARCH 2',z,split,b.length]])for(let year=new Date(b[from].t).getUTCFullYear();year<=new Date(b[to-1].t).getUTCFullYear();year++)yearly.push({period,year,...metric(ts.filter(t=>t.year===year))});const ty=yearly.filter(x=>x.period==='TRAIN'),score=Math.min(...ty.map(x=>x.pf));rows.push({engine:names[engine],rr,mult,train,research,yearly,score,qualified:train.n>=data.minAnnual*years&&train.pf>=1.5&&train.dd<=8&&ty.every(x=>x.ret>0)});self.postMessage({progress:rows.length,total:48});}
+ rows.sort((a,b)=>Number(b.qualified)-Number(a.qualified)||b.score-a.score||b.train.pf-a.train.pf);return {v12:rows,years,validationYears};
 }
