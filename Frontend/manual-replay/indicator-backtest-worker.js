@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.n22){self.postMessage(n22(data));return;}
  if(data.n21){self.postMessage(n21(data));return;}
  if(data.n20){self.postMessage(n20(data));return;}
  if(data.n19){self.postMessage(n19(data));return;}
@@ -945,3 +946,16 @@ function summary(event,period,side,session,h){const suffix=[period,side,session,
 for(const key of keys){const [event,side,session,h]=key.split('|'),a=summary(event,'a',side,session,h),b=summary(event,'b',side,session,h),pass=[a,b].every(s=>s.n>=100&&s.net>0&&s.excess>0);rows.push({tf,event,side:side==='1'?'BUY':'SELL',session,h:+h,a,b,pass});}
 }
 rows.sort((a,b)=>Number(b.pass)-Number(a.pass)||(Math.min(b.a.excess,b.b.excess)||0)-(Math.min(a.a.excess,a.b.excess)||0));return {rows};}
+
+function n22(data){
+const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),step=300000,unit=.0001,rows=[],coverage=[],signals=[],days=new Map();
+for(let i=0;i<raw.length;i++){const b=raw[i];if(!Object.values(b).every(Number.isFinite)||b.h<Math.max(b.o,b.c,b.l)||b.l>Math.min(b.o,b.c)||i&&b.t<=raw[i-1].t)throw Error('Invalid candle '+i);const day=Math.floor(b.t/86400000);let d=days.get(day);if(!d){d={h:b.h,l:b.l,count:0};days.set(day,d);}d.count++;d.h=Math.max(d.h,b.h);d.l=Math.min(d.l,b.l);}
+for(const n of [1,3,12]){const a=[];for(let i=n-1;i<raw.length;i++){const b=raw[i];if((b.t+step)%(n*step)||b.t-raw[i-n+1].t!==(n-1)*step)continue;const z=raw.slice(i-n+1,i+1);a.push({i,t:b.t+step,o:z[0].o,h:Math.max(...z.map(x=>x.h)),l:Math.min(...z.map(x=>x.l)),c:b.c,day:Math.floor(b.t/86400000)});}
+let run=0,longest=0,runs=0,atr=0,ema=0;for(let i=0;i<a.length;i++){const b=a[i],p=a[i-1],cont=p&&b.t-p.t===n*step;run=cont?run+1:1;longest=Math.max(longest,run);if(run===50)runs++;const tr=cont?Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c)):b.h-b.l,prior=atr;atr=run===1?tr:atr+(tr-atr)/14;ema=run===1?b.c:ema+(b.c-ema)*2/21;if(n===12||run<50||prior<=0)continue;const hour=new Date(b.t).getUTCHours(),session=hour<7?'00–07':hour<13?'07–13':hour<21?'13–21':'21–24';const add=(engine,side,struct,horizon)=>signals.push({engine,side,struct,horizon,session,i:b.i,t:b.t});
+const prev=days.get(b.day-1);if(prev?.count===288&&b.l<prev.l&&b.c>prev.l&&(n===1||n===3&&session==='07–13'))add(n===1?'A M5 low rejection':'A M15 low rejection',1,b.l,n===1?40:30);
+if(n===3){const delta=b.c-ema;if(Math.abs(delta)>=2*prior&&session==='07–13')add('B M15 EMA reversion',-Math.sign(delta),delta>0?b.h:b.l,120);const last=a.slice(i-12,i),hi=Math.max(...last.map(x=>x.h)),lo=Math.min(...last.map(x=>x.l));if(session==='07–13'&&hi-lo<=3*prior&&b.c>hi)add('C M15 compression fade',-1,b.h,60);}
+}coverage.push({tf:n===12?'H1':'M'+5*n,count:a.length,longest,runs});}
+signals.sort((a,b)=>a.i-b.i);
+function simulate(engine,session,stopMode,exitMode,from,to){let busy=-1,eq=1,peak=1,dd=0,g=0,l=0,gg=0,gl=0,w=0,n=0;for(const s of signals){if(s.engine!==engine||session!=='All'&&s.session!==session||s.t<from||s.t>=to||s.i<=busy)continue;const i=s.i+1;if(i>=raw.length||raw[i].t!==s.t||raw[i].t>=to)continue;const entry=raw[i].o,stop=stopMode==='Structural +2p'?s.struct-s.side*2*unit:entry-s.side*Number(stopMode)*unit,risk=s.side*(entry-stop);if(risk<5*unit||risk>40*unit||risk<=data.cost)continue;const target=exitMode==='Time only'?Infinity:entry+s.side*risk*Number(exitMode);let exit=entry;for(let k=i;k<raw.length&&k<i+s.horizon&&raw[k].t<to;k++){const b=raw[k];busy=k;if(k>i&&b.t-raw[k-1].t!==step){exit=b.o;break;}if(s.side*(b.o-stop)<=0){exit=b.o;break;}if(exitMode!=='Time only'&&s.side*(b.o-target)>=0){exit=target;break;}if(s.side===1?b.l<=stop:b.h>=stop){exit=stop;break;}if(exitMode!=='Time only'&&(s.side===1?b.h>=target:b.l<=target)){exit=target;break;}exit=b.c;}const gross=s.side*(exit-entry)/risk,r=gross-data.cost/risk;n++;w+=r>0;g+=Math.max(0,r);l+=Math.max(0,-r);gg+=Math.max(0,gross);gl+=Math.max(0,-gross);eq*=Math.max(0,1+data.risk*r);peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);}return {n,annual:n/((to-from)/31557600000),gross:gl?gg/gl:gg?Infinity:0,pf:l?g/l:g?Infinity:0,ret:100*(eq-1),dd:100*dd,win:n?100*w/n:0};}
+for(const engine of ['A M5 low rejection','A M15 low rejection','B M15 EMA reversion','C M15 compression fade'])for(const session of engine==='A M5 low rejection'?['All','00–07','07–13']:['07–13'])for(const stop of ['10','15','20','Structural +2p'])for(const exit of ['1','1.5','2','3','Time only']){const a=simulate(engine,session,stop,exit,data.start,data.split),b=simulate(engine,session,stop,exit,data.split,data.end);rows.push({engine,session,stop,exit,a,b,pass:[a,b].every(x=>x.annual>=240&&x.pf>=1.5&&x.dd<=8)});}
+rows.sort((a,b)=>Number(b.pass)-Number(a.pass)||Math.min(b.a.pf,b.b.pf)-Math.min(a.a.pf,a.b.pf));return {rows,coverage};}
