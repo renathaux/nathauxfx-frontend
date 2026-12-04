@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.n21){self.postMessage(n21(data));return;}
  if(data.n20){self.postMessage(n20(data));return;}
  if(data.n19){self.postMessage(n19(data));return;}
  if(data.adaptiveN){self.postMessage(adaptiveN(data));return;}
@@ -923,3 +924,24 @@ for(const f of failures){const i=f.i+1;if(i+23>=raw.length||raw[i+23].t>=to||raw
 for(const entryMode of ['Next open','Retest close'])for(const sess of ['All','00–07','07–13','13–21','21–24']){let occupied=-1;const ts=[];for(const f of failures){if(f.i<=occupied)continue;let i=f.i+1;if(entryMode==='Retest close'){let found=false;for(let k=i;k<=f.i+12&&k+1<raw.length&&raw[k+1].t<to;k++){const b=raw[k];if(b.t-raw[k-1].t!==step)break;if((f.side===1?b.l<=f.level:b.h>=f.level)&&f.side*(b.c-f.level)>0&&f.side*(b.c-b.o)>0){i=k+1;found=true;break;}}if(!found)continue;}if(i>=raw.length||raw[i].t>=to||raw[i].t-raw[i-1].t!==step||sess!=='All'&&session(raw[i].t)!==sess)continue;const entry=raw[i].o,stop=entry-f.side*d,target=entry+f.side*d;let exit=entry,end=i;for(let k=i;k<raw.length&&k<i+24&&raw[k].t<to;k++){const b=raw[k];end=k;if(k>i&&b.t-raw[k-1].t!==step){exit=b.o;break;}if(f.side*(b.o-stop)<=0){exit=b.o;break;}if(f.side*(b.o-target)>=0){exit=target;break;}if(f.side===1?b.l<=stop:b.h>=stop){exit=stop;break;}if(f.side===1?b.h>=target:b.l<=target){exit=target;break;}exit=b.c;}occupied=end;ts.push({risk:d,r:f.side*(exit-entry)/d});}rows.push({period,buffer,distance,entry:entryMode,session:sess,annual:ts.length/((to-from)/31557600000),gross:metrics(ts,0).pf,...metrics(ts,data.cost)});}
 }}
 return {rows,race};}
+
+function n21(data){
+const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),step=300000,unit=.0001,rows=[];
+for(let i=0;i<raw.length;i++){const b=raw[i];if(!Object.values(b).every(Number.isFinite)||b.h<Math.max(b.o,b.c,b.l)||b.l>Math.min(b.o,b.c)||i&&b.t<=raw[i-1].t)throw Error('Invalid candle '+i);}
+const cost=data.cost/unit;
+for(const n of [1,3,12]){
+const tf=n===12?'H1':'M'+5*n,a=[],days=new Map(),stats=new Map();
+for(let i=0;i<raw.length;i++){const b=raw[i],day=Math.floor(b.t/86400000);let d=days.get(day);if(!d){d={o:b.o,h:b.h,l:b.l,full:b.t%86400000===0};days.set(day,d);}d.h=Math.max(d.h,b.h);d.l=Math.min(d.l,b.l);if(i<n-1||(b.t+step)%(n*step)||b.t-raw[i-n+1].t!==(n-1)*step)continue;const z=raw.slice(i-n+1,i+1);a.push({t:b.t+step,o:z[0].o,h:Math.max(...z.map(x=>x.h)),l:Math.min(...z.map(x=>x.l)),c:b.c,day});}
+function add(key,r,mfe,mae){let s=stats.get(key);if(!s){s={n:0,sum:0,w:0,mfe:0,mae:0};stats.set(key,s);}s.n++;s.sum+=r;s.w+=r>cost;s.mfe+=mfe;s.mae+=mae;}
+let atr=0,ema=0,run=0;
+for(let i=0;i<a.length;i++){const b=a[i],p=a[i-1],cont=p&&b.t-p.t===n*step;run=cont?run+1:1;const tr=cont?Math.max(b.h-b.l,Math.abs(b.h-p.c),Math.abs(b.l-p.c)):b.h-b.l,prior=atr;atr=run===1?tr:atr+(tr-atr)/14;ema=run===1?b.c:ema+(b.c-ema)*2/21;if(run<50||prior<=0||b.t<data.start||b.t>=data.end)continue;
+const period=b.t<data.split?'a':'b',limit=period==='a'?data.split:data.end,hr=new Date(b.t).getUTCHours(),session=hr<7?'00–07':hr<13?'07–13':hr<21?'13–21':'21–24',events=[],push=(name,side)=>events.push([name,side]),both=(name,side)=>{push(name+' continuation',side);push(name+' reversion',-side);};
+const d=days.get(b.day),prev=days.get(b.day-1),delta=b.c-d.o;if(d.full&&Math.abs(delta)>=2*prior)both('Daily open displacement >=2 ATR',Math.sign(delta));if(Math.abs(b.c-ema)>=2*prior)both('EMA20 displacement >=2 ATR',Math.sign(b.c-ema));if(Math.abs(b.c-b.o)>=1.5*prior)both('Large candle >=1.5 ATR',Math.sign(b.c-b.o));if(prev?.full){if(b.h>prev.h&&b.c<prev.h)push('Previous day high rejection',-1);if(b.l<prev.l&&b.c>prev.l)push('Previous day low rejection',1);if(p.c<=prev.h&&b.c>prev.h)push('Previous day high breakout',1);if(p.c>=prev.l&&b.c<prev.l)push('Previous day low breakout',-1);}
+const last=a.slice(i-12,i),hi=Math.max(...last.map(x=>x.h)),lo=Math.min(...last.map(x=>x.l));if(hi-lo<=3*prior){if(b.c>hi)both('Compression breakout',1);if(b.c<lo)both('Compression breakout',-1);}if(b.h-b.l>=2*prior&&b.c!==b.o)both('Range expansion >=2 ATR',Math.sign(b.c-b.o));
+let max=-Infinity,min=Infinity;for(let k=1;k<=40&&i+k<a.length;k++){const q=a[i+k];if(q.t>=limit||q.t-b.t!==k*n*step)break;max=Math.max(max,q.h);min=Math.min(min,q.l);if(![5,10,20,40].includes(k))continue;for(const side of [1,-1]){const r=side*(q.c-b.c)/unit,mfe=Math.max(0,side===1?max-b.c:b.c-min)/unit,mae=Math.max(0,side===1?b.c-min:max-b.c)/unit;for(const sess of ['All',session]){const key=[period,side,sess,k].join('|');add('BASE|'+key,r,mfe,mae);for(const [name,s] of events)if(s===side)add(name+'|'+key,r,mfe,mae);}}}
+}
+const keys=new Set();for(const key of stats.keys()){const [event,period,side,session,h]=key.split('|');if(event!=='BASE')keys.add([event,side,session,h].join('|'));}
+function summary(event,period,side,session,h){const suffix=[period,side,session,h].join('|'),s=stats.get(event+'|'+suffix),base=stats.get('BASE|'+suffix);if(!s?.n)return {n:0,net:NaN,excess:NaN,win:NaN,mfe:NaN,mae:NaN};return {n:s.n,net:s.sum/s.n-cost,excess:s.sum/s.n-base.sum/base.n,win:100*s.w/s.n,mfe:s.mfe/s.n,mae:s.mae/s.n};}
+for(const key of keys){const [event,side,session,h]=key.split('|'),a=summary(event,'a',side,session,h),b=summary(event,'b',side,session,h),pass=[a,b].every(s=>s.n>=100&&s.net>0&&s.excess>0);rows.push({tf,event,side:side==='1'?'BUY':'SELL',session,h:+h,a,b,pass});}
+}
+rows.sort((a,b)=>Number(b.pass)-Number(a.pass)||(Math.min(b.a.excess,b.b.excess)||0)-(Math.min(a.a.excess,a.b.excess)||0));return {rows};}
