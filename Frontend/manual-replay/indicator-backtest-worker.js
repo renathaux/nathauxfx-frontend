@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.n19){self.postMessage(n19(data));return;}
  if(data.adaptiveN){self.postMessage(adaptiveN(data));return;}
  if(data.v173){self.postMessage(v173(data));return;}
  if(data.v172){self.postMessage(v172(data));return;}
@@ -885,3 +886,25 @@ if(side){const risk=side*(q.c-stop);if(risk>0&&side*(target-q.c)>data.cost){acti
 if(active){const q=b.findLast(x=>x.t+step<=to);if(q)close(q,q.c,'boundary');}
 states.push(d);for(const label of ['All','Trend','Reversal','Range']){const v=ts.filter(x=>label==='All'||x.mode===label);rows.push({period,mode:label,gross:metrics(v,0).pf,...metrics(v,data.cost)});}
 }return {rows,states};}
+
+function n19(data){
+const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),step=300000,unit=.0001,rows=[],recovery=[],samples=[];
+for(let i=0;i<raw.length;i++){const b=raw[i];if(!Object.values(b).every(Number.isFinite)||b.h<Math.max(b.o,b.c,b.l)||b.l>Math.min(b.o,b.c)||i&&b.t<=raw[i-1].t)throw Error('Invalid candle '+i);}
+function metrics(ts,cost){let eq=1,peak=1,dd=0,g=0,l=0,w=0;for(const t of ts){const r=t.r-cost/t.risk;g+=Math.max(0,r);l+=Math.max(0,-r);w+=r>0;eq*=Math.max(0,1+data.risk*r);peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:100*(eq-1),dd:100*dd,win:ts.length?100*w/ts.length:0};}
+for(const n of [1,3]){
+const tf='M'+5*n,a=[],signals=[];let piv=[],used=new Set();
+for(let i=n-1;i<raw.length;i++){const b=raw[i];if((b.t+step)%(n*step)||b.t-raw[i-n+1].t!==(n-1)*step)continue;const z=raw.slice(i-n+1,i+1),q={t:b.t+step,i,h:Math.max(...z.map(x=>x.h)),l:Math.min(...z.map(x=>x.l)),c:b.c};const p=a.at(-1);if(p&&q.t-p.t!==n*step){piv=[];used.clear();}a.push(q);if(a.length>=5){const ns=a.slice(-5),v=ns[2];if(ns[4].t-ns[0].t===4*n*step){const found=[];for(const side of [1,-1]){const price=side===1?v.h:v.l;if(ns.every((x,k)=>k===2||(side===1?x.h<price:x.l>price)))found.push({side,price,i:v.i});}if(found.length===1){const v=found[0],last=piv.at(-1);if(last?.side===v.side){if(v.side*(v.price-last.price)>0)piv[piv.length-1]=v;}else piv.push(v);if(piv.length>8)piv.shift();}}}
+if(piv.length<3||!p||q.t-p.t!==n*step)continue;const [u,v,zp]=piv.slice(-3),side=-u.side,key=zp.i+':'+side;if(u.side!==zp.side||v.side!==side||used.has(key)||side*(zp.price-u.price)<=0||side*(q.c-v.price)<=0||side*(p.c-v.price)>0)continue;used.add(key);signals.push({i,t:q.t,side,protected:zp.price,level:v.price,entry:q.c});}
+for(const buffer of [0,3,5,7,10])for(const entryMode of ['Breakout','Pullback 50%'])for(const [period,from,to] of [['TRAIN',data.start,data.split],['RESEARCH 2',data.split,data.end]]){
+let busy=-1,count=0;const ts=[],rec={period,tf,buffer,entry:entryMode,stops:0,complete:0,original:0,opposite:0,neither:0};
+for(const s of signals){if(s.t<from||s.t>=to)continue;count++;if(s.i<=busy)continue;const side=s.side,stop=s.protected-side*buffer*unit,baseRisk=side*(s.entry-stop);if(baseRisk<=0)continue;const target=s.entry+side*2*baseRisk;let entry=s.entry,idx=s.i;
+if(entryMode!=='Breakout'){entry=s.entry-side*.5*side*(s.entry-s.protected);let filled=false;for(let k=s.i+1;k<=s.i+12&&k<raw.length&&raw[k].t<to;k++){const b=raw[k];if(b.t-raw[k-1].t!==step||side*(b.o-stop)<=0||side*(b.o-target)>=0)break;if(side===1?b.l<=entry:b.h>=entry){idx=k;filled=true;break;}if(side===1?b.h>=target:b.l<=target)break;}if(!filled)continue;}
+const risk=side*(entry-stop);if(risk<unit||side*(target-entry)<=data.cost)continue;let exit=entry,end=idx,reason='boundary';
+for(let k=idx+(entryMode==='Breakout'?1:0);k<raw.length&&raw[k].t<to;k++){const b=raw[k];end=k;const fill=k===idx;if(!fill&&side*(b.o-stop)<=0){exit=b.o;reason='stop';break;}if(!fill&&side*(b.o-target)>=0){exit=target;reason='target';break;}if(side===1?b.l<=stop:b.h>=stop){exit=stop;reason='stop';break;}if(!fill&&(side===1?b.h>=target:b.l<=target)){exit=target;reason='target';break;}exit=b.c;if(k-idx>=288){reason='timeout';break;}}
+busy=end;const trade={...s,entry,stop,target,risk,r:side*(exit-entry)/risk,reason,buffer,tf,period,entryMode};ts.push(trade);
+if(reason==='stop'){rec.stops++;if(end+24<raw.length&&raw[end+24].t<to&&raw[end+24].t-raw[end].t===24*step){rec.complete++;let outcome='neither';const opposite=exit-side*risk;for(let k=end+1;k<=end+24;k++){const b=raw[k];const o=side===1?b.l<=opposite:b.h>=opposite,h=side===1?b.h>=target:b.l<=target;if(o||h){outcome=o?'opposite':'original';break;}}rec[outcome]++;}}
+if(buffer===7&&samples.filter(x=>x.tf===tf&&x.period===period&&x.entryMode===entryMode).length<2)samples.push({...trade,chart:raw.slice(Math.max(0,s.i-30),Math.min(raw.length,end+1,idx+60))});
+}
+rows.push({period,tf,buffer,entry:entryMode,signals:count,annual:ts.length/((to-from)/31557600000),gross:metrics(ts,0).pf,...metrics(ts,data.cost)});recovery.push(rec);
+}}
+return {rows,recovery,samples};}
