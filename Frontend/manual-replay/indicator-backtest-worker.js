@@ -1,6 +1,7 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=5');
 self.onmessage=({data})=>{try{
+ if(data.n20){self.postMessage(n20(data));return;}
  if(data.n19){self.postMessage(n19(data));return;}
  if(data.adaptiveN){self.postMessage(adaptiveN(data));return;}
  if(data.v173){self.postMessage(v173(data));return;}
@@ -908,3 +909,17 @@ if(buffer===7&&samples.filter(x=>x.tf===tf&&x.period===period&&x.entryMode===ent
 rows.push({period,tf,buffer,entry:entryMode,signals:count,annual:ts.length/((to-from)/31557600000),gross:metrics(ts,0).pf,...metrics(ts,data.cost)});recovery.push(rec);
 }}
 return {rows,recovery,samples};}
+
+function n20(data){
+const raw=data.candles.map(x=>({t:Date.parse(x.timestamp),o:+x.open,h:+x.high,l:+x.low,c:+x.close})),step=300000,unit=.0001,rows=[],race=[],signals=[],piv=[],used=new Set();
+for(let i=0;i<raw.length;i++){const b=raw[i];if(!Object.values(b).every(Number.isFinite)||b.h<Math.max(b.o,b.c,b.l)||b.l>Math.min(b.o,b.c)||i&&b.t<=raw[i-1].t)throw Error('Invalid candle '+i);if(i&&b.t-raw[i-1].t!==step){piv.length=0;used.clear();}if(i<4||b.t-raw[i-4].t!==4*step)continue;const a=raw.slice(i-4,i+1),v=a[2],found=[];for(const side of [1,-1]){const price=side===1?v.h:v.l;if(a.every((x,k)=>k===2||(side===1?x.h<price:x.l>price)))found.push({side,price,i:i-2});}if(found.length===1){const z=found[0],last=piv.at(-1);if(last?.side===z.side){if(z.side*(z.price-last.price)>0)piv[piv.length-1]=z;}else piv.push(z);if(piv.length>8)piv.shift();}if(piv.length<3)continue;const [u,m,z]=piv.slice(-3),side=-u.side,key=z.i+':'+side;if(u.side!==z.side||m.side!==side||used.has(key)||side*(z.price-u.price)<=0||side*(b.c-m.price)<=0||side*(raw[i-1].c-m.price)>0)continue;used.add(key);signals.push({i,side,protected:z.price,entry:b.c});}
+function metrics(ts,cost){let eq=1,peak=1,dd=0,g=0,l=0,w=0;for(const t of ts){const r=t.r-cost/t.risk;g+=Math.max(0,r);l+=Math.max(0,-r);w+=r>0;eq*=Math.max(0,1+data.risk*r);peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);}return {n:ts.length,pf:l?g/l:g?Infinity:0,ret:100*(eq-1),dd:100*dd,win:ts.length?100*w/ts.length:0};}
+function session(t){const h=new Date(t).getUTCHours();return h<7?'00–07':h<13?'07–13':h<21?'13–21':'21–24';}
+for(const [period,from,to] of [['TRAIN',data.start,data.split],['RESEARCH 2',data.split,data.end]])for(const buffer of [7,10,15]){
+const failures=[];let busy=-1;
+for(const s of signals){if(raw[s.i].t<from||raw[s.i].t>=to||s.i<=busy)continue;const stop=s.protected-s.side*buffer*unit,risk=s.side*(s.entry-stop);if(risk<=0)continue;const target=s.entry+s.side*2*risk;for(let k=s.i+1;k<raw.length&&k<=s.i+288&&raw[k].t<to;k++){const b=raw[k];busy=k;if(b.t-raw[k-1].t!==step)break;const hit=s.side===1?b.l<=stop:b.h>=stop,win=s.side===1?b.h>=target:b.l<=target;if(s.side*(b.o-target)>=0)break;if(hit){if(!win||s.side*(b.o-stop)<=0)failures.push({i:k,side:-s.side,level:stop});break;}if(win)break;}}
+for(const distance of [5,10,15,20]){const d=distance*unit,rec={period,buffer,distance,complete:0,opposite:0,original:0,both:0,neither:0,excluded:0};
+for(const f of failures){const i=f.i+1;if(i+23>=raw.length||raw[i+23].t>=to||raw[i+23].t-raw[f.i].t!==24*step){rec.excluded++;continue;}rec.complete++;const entry=raw[i].o;let result='neither';for(let k=i;k<i+24;k++){const b=raw[k],up=f.side===1?b.h>=entry+d:b.l<=entry-d,down=f.side===1?b.l<=entry-d:b.h>=entry+d;if(up||down){result=up&&down?'both':up?'opposite':'original';break;}}rec[result]++;}race.push(rec);
+for(const entryMode of ['Next open','Retest close'])for(const sess of ['All','00–07','07–13','13–21','21–24']){let occupied=-1;const ts=[];for(const f of failures){if(f.i<=occupied)continue;let i=f.i+1;if(entryMode==='Retest close'){let found=false;for(let k=i;k<=f.i+12&&k+1<raw.length&&raw[k+1].t<to;k++){const b=raw[k];if(b.t-raw[k-1].t!==step)break;if((f.side===1?b.l<=f.level:b.h>=f.level)&&f.side*(b.c-f.level)>0&&f.side*(b.c-b.o)>0){i=k+1;found=true;break;}}if(!found)continue;}if(i>=raw.length||raw[i].t>=to||raw[i].t-raw[i-1].t!==step||sess!=='All'&&session(raw[i].t)!==sess)continue;const entry=raw[i].o,stop=entry-f.side*d,target=entry+f.side*d;let exit=entry,end=i;for(let k=i;k<raw.length&&k<i+24&&raw[k].t<to;k++){const b=raw[k];end=k;if(k>i&&b.t-raw[k-1].t!==step){exit=b.o;break;}if(f.side*(b.o-stop)<=0){exit=b.o;break;}if(f.side*(b.o-target)>=0){exit=target;break;}if(f.side===1?b.l<=stop:b.h>=stop){exit=stop;break;}if(f.side===1?b.h>=target:b.l<=target){exit=target;break;}exit=b.c;}occupied=end;ts.push({risk:d,r:f.side*(exit-entry)/d});}rows.push({period,buffer,distance,entry:entryMode,session:sess,annual:ts.length/((to-from)/31557600000),gross:metrics(ts,0).pf,...metrics(ts,data.cost)});}
+}}
+return {rows,race};}
