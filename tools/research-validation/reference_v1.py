@@ -7,11 +7,25 @@ import sys,pathlib
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'phase7-certification'))
 from reference.execution import replay,utc_ms,STEP
 class Oracle:
- def __init__(self,config):self.config=config;self.bars=[];self.high=None;self.low=None;self.setup=None;self.signals=[];self.segment=0
+ def __init__(self,config):self.config=config;self.bars=[];self.high=None;self.low=None;self.setup=None;self.signals=[];self.segment=0;self.parents=[];self.bucket=[];self.bias=0;self.parent_high=None;self.parent_low=None
  def on_close(self,row,view):
   i=len(self.bars);t=utc_ms(row['timestamp']);previous=self.bars[-1]if i else None
-  if previous and t-utc_ms(previous['timestamp'])!=STEP:self.high=self.low=self.setup=None;self.segment=i
+  if previous and t-utc_ms(previous['timestamp'])!=STEP:self.high=self.low=self.setup=None;self.segment=i;self.parents=[];self.bucket=[];self.bias=0;self.parent_high=None;self.parent_low=None
   self.bars.append(row);center=i-2
+  parent_open=t//900000*900000
+  if self.bucket and utc_ms(self.bucket[0]['timestamp'])//900000*900000!=parent_open:self.bucket=[]
+  self.bucket.append(row)
+  if t==parent_open+2*STEP:
+   if len(self.bucket)==3 and all(utc_ms(x['timestamp'])==parent_open+j*STEP for j,x in enumerate(self.bucket)):
+    parent={'high':max(x['high']for x in self.bucket),'low':min(x['low']for x in self.bucket),'close':row['close']}
+    if self.parent_high is not None and parent['close']>self.parent_high:self.bias=1
+    elif self.parent_low is not None and parent['close']<self.parent_low:self.bias=-1
+    self.parents=(self.parents+[parent])[-5:]
+    if len(self.parents)==5:
+     middle=self.parents[2];others=self.parents[:2]+self.parents[3:]
+     if all(middle['high']>x['high']for x in others):self.parent_high=middle['high']
+     if all(middle['low']<x['low']for x in others):self.parent_low=middle['low']
+   self.bucket=[]
   if center>=self.segment+2:
    q=self.bars[center];neighbors=self.bars[center-2:center]+self.bars[center+1:center+3]
    if all(q['high']>x['high']for x in neighbors):self.high=(q['high'],center)
@@ -30,7 +44,7 @@ class Oracle:
     else:confirm=previous['close']>previous['open']and row['close']<row['open']and row['open']>=previous['close']and row['close']<=previous['open']
     if confirm:
      if abs(row['close']-s['extreme'])>0:
-      emitted=[{'id':'V1:oracle:'+str(len(self.signals)+1),'strategyId':'V1','signalIndex':i,'signalCandleTime':t,'signalTime':t+STEP,'availableAt':t+STEP,'side':s['side'],'stop':s['extreme'],'rr':2,'entryType':'MARKET','referencePrice':row['close'],'sweepPrice':s['swept'],'fvg':s['fvg'],'structure':0}];self.signals.extend(emitted)
+      emitted=[{'id':'V1:oracle:'+str(len(self.signals)+1),'strategyId':'V1','signalIndex':i,'signalCandleTime':t,'signalTime':t+STEP,'availableAt':t+STEP,'side':s['side'],'stop':s['extreme'],'rr':2,'entryType':'MARKET','referencePrice':row['close'],'sweepPrice':s['swept'],'fvg':s['fvg'],'structure':self.bias}];self.signals.extend(emitted)
      self.setup=None
   if self.setup is None and not view.get('position')and not view.get('pending')and not emitted and previous:
    if self.low and i>self.low[1]and row['low']<self.low[0]<row['close']:self.setup={'side':1,'sweep':i,'swept':self.low[0],'extreme':row['low']}

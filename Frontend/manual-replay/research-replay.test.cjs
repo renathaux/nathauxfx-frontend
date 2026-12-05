@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const S=require('./research-strategies.js'),STEP=300000,start=Date.parse('2025-07-01T00:00:00Z');
+const C=require('./research-controlled.js'),S={...C,runRequest:r=>C.runRequest({symbol:'EURUSD',...r})},STEP=300000,start=Date.parse('2025-07-01T00:00:00Z');
 const candles=[[10,11,9,10],[10,10.5,8,9],[8,9,5,7],[8,9.5,8,9],[9,10,9,9.5],[6,7,4,6.5],[7,8,6,7.5],[10,10.5,9,9.2],[9,11,8.9,10.6],[12,29,11,28]].map(([open,high,low,close],i)=>({timestamp:new Date(start+i*STEP).toISOString(),open,high,low,close}));
 function api(){return require('./research-replay.js');}
 const config={from:start+STEP,to:start+11*STEP,initialBalance:10000,riskFraction:.005,cost:0,configuration:{rr:2},signalStartIndex:0};
@@ -19,12 +19,12 @@ test('corrections and capital changes rebuild with revealed data only',()=>{
  assert.deepEqual(r.sync(changed).coreResult,S.runRequest({strategyId:'V1',candles:changed,config}));assert.equal(r.sync(changed,{initialBalance:20000}).coreResult.metadata.initialBalance,20000);
 });
 test('browser adapter and page select shared default and disclose freehand scope',()=>{
- const context={NathauxResearchStrategies:S};vm.runInNewContext(fs.readFileSync(require.resolve('./research-replay.js'),'utf8'),context);assert.equal(typeof context.NathauxResearchReplay.create,'function');
+ const context={NathauxControlledResearch:S};vm.runInNewContext(fs.readFileSync(require.resolve('./research-replay.js'),'utf8'),context);assert.equal(typeof context.NathauxResearchReplay.create,'function');
  const html=fs.readFileSync(require('node:path').join(__dirname,'../manual-replay.html'),'utf8');assert.match(html,/<option value="3" selected>/);assert.match(html,/Freehand manual positions/);for(const name of ['research-execution','research-strategies','research-replay'])assert.ok(html.indexOf(name+'.js')<html.indexOf('manual-replay.js?v='));
  const source=fs.readFileSync(require.resolve('./manual-replay.js'),'utf8');assert.match(source,/NathauxResearchReplay\.create/);assert.match(source,/coreResult/);
 });
 test('full source with reveal cursor never reads future OHLC; browser core ledger equals batch',()=>{
- const context={console};for(const name of ['historical-integrity','integrity-backtest','research-execution','research-strategies','research-replay'])vm.runInNewContext(fs.readFileSync(require.resolve('./'+name+'.js'),'utf8'),context,{filename:name});
+ const context={console};for(const name of ['historical-integrity','integrity-backtest','research-rational','research-execution','research-strategies','research-eligibility','research-controlled','research-replay'])vm.runInNewContext(fs.readFileSync(require.resolve('./'+name+'.js'),'utf8'),context,{filename:name});
  const future={timestamp:new Date(start+10*STEP).toISOString(),get open(){throw Error('future read');}};
  const source=[...candles,future],r=context.NathauxResearchReplay.create({to:config.to,cost:0});
  const result=r.sync(source,{endIndex:9});assert.deepEqual(JSON.parse(JSON.stringify(result.coreResult)),S.runRequest({strategyId:'V1',candles,config}));assert.equal(result.revealedThrough,start+10*STEP);
