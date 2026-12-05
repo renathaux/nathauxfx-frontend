@@ -14,6 +14,9 @@ class GateChecks(unittest.TestCase):
  def test_timestamp_risk_and_schema_mismatch_fail(self):
   for a,b in [({'time':100},{'time':101}),({'quantity':100},{'quantity':99}),({'side':1},{'side':-1}),({'cash':0},{'cash':0,'extra':True})]:
    with self.assertRaises(AssertionError):compare(a,b)
+ def test_v1_activation_index_is_independent_and_respected(self):
+  from reference_v1 import run
+  q=json.loads(pathlib.Path(__file__).with_name('known-answers.json').read_text())[0]['request'];q['config']['signalStartIndex']=9;self.assertEqual(run(q)['signals'],[])
  def test_future_leak_in_an_existing_oracle_is_detected(self):
   q=json.loads((pathlib.Path(__file__).with_name('known-answers.json')).read_text())[0]['request'];prefix=q['candles'][:-1]
   def bad_prepare(req):

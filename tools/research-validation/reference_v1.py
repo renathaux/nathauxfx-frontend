@@ -28,7 +28,7 @@ class Oracle:
    q=self.bars[center];neighbors=self.bars[center-2:center]+self.bars[center+1:center+3]
    if all(q['high']>x['high']for x in neighbors):self.high=(q['high'],center)
    if all(q['low']<x['low']for x in neighbors):self.low=(q['low'],center)
-  if t+STEP<self.config['from']or t+STEP>=self.config['to']or view['halted']:return[]
+  if i<self.config.get('signalStartIndex',0)or t+STEP<self.config['from']or t+STEP>=self.config['to']or view['halted']:return[]
   emitted=[];s=self.setup
   if s:
    s['extreme']=min(s['extreme'],row['low'])if s['side']==1 else max(s['extreme'],row['high'])
@@ -50,6 +50,6 @@ class Oracle:
   return emitted
 
 def run(request):
- c={**request['config']};c.pop('configuration',None);c.pop('signalStartIndex',None);oracle=Oracle(c);result=replay({'candles':request['candles'],**c},oracle.on_close);result['signals']=oracle.signals;return result
+ settings={**request['config']};c={**settings};c.pop('configuration',None);c.pop('signalStartIndex',None);oracle=Oracle(settings);result=replay({'candles':request['candles'],**c},oracle.on_close);result['signals']=oracle.signals;return result
 
 def prepare(request):return Oracle(request["config"])
