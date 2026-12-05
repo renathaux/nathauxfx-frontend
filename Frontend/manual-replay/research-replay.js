@@ -34,7 +34,7 @@
    // verifies the consumed prefix, while ordinary forward steps do no prefix scan.
    if(!rebuild&&source!==candles)for(let i=0;i<keys.length;i++)if(key(candles[i])!==keys[i]){rebuild=true;break;}
    if(rebuild){runner=registry.createRunner({strategyId:'V1',symbol:settings.symbol??options.symbol??'EURUSD',candles:[],config,dataset:settings.dataset??options.dataset??null,calendar:settings.calendar??options.calendar??null});keys=[];cached=null;}
-   savedSettings={...settings,endIndex:count-1};revealed=candles.slice(0,count).map(b=>({...b}));source=candles;revision=settings.revision;configKey=nextKey;
+   savedSettings={...settings,to:config.to,initialBalance:config.initialBalance,riskFraction:config.riskFraction,cost:config.cost,rr:config.configuration.rr,symbol:settings.symbol??options.symbol??'EURUSD',dataset:settings.dataset??options.dataset??null,calendar:settings.calendar??options.calendar??null,endIndex:count-1};revealed=candles.slice(0,count).map(b=>({...b}));source=candles;revision=settings.revision;configKey=nextKey;
    const advanced=count>keys.length;
    for(let i=keys.length;i<count;i++){runner.advance(candles[i]);keys.push(key(candles[i]));}
    if(advanced||!cached){cached=presentation(runner.snapshot(),count);cached.revealedThrough=stamp(candles[count-1])+STEP;}
