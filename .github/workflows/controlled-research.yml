@@ -20,7 +20,7 @@ jobs:
           python-version: '3.11'
       - run: python3 tools/research-validation/gate.py
       - name: Install pinned browser test tooling
-        run: npm install --prefix /tmp/research-browser --no-save playwright@1.56.1
+        run: npm install --prefix /tmp/research-browser --no-save playwright@1.57.0
       - name: Install isolated Chromium
         run: /tmp/research-browser/node_modules/.bin/playwright install --with-deps chromium
       - name: Actual browser worker and causal MTF gate
