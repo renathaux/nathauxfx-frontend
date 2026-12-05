@@ -1468,7 +1468,8 @@
     renderAll();
   });
   $('loadBtn').addEventListener('click', loadReplay);
-  $('symbol').addEventListener('change', () => { if ($('researchCost')) $('researchCost').value = $('symbol').value === 'XAUUSD' ? '0.1' : '0.0001'; void loadReplay(); });
+  $('symbol').addEventListener('change', () => { if ($('researchCost')) $('researchCost').value = $('symbol').value === 'XAUUSD' ? '0.1' : '0.0001'; });
+  $('symbol').addEventListener('change', () => { void loadReplay(); });
   $('timeframe').addEventListener('change', () => { void loadReplay(); });
   $('indicatorToggleBtn')?.addEventListener('click', () => {
     state.indicatorEnabled = !state.indicatorEnabled;

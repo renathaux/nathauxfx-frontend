@@ -10,7 +10,20 @@
       "sourcePath": "Frontend/manual-replay/manual-replay-indicator.js",
       "sourceSha256": "70ab095cf44298f086a2f91dba6cdc24325e5ce87120218649f7401b9ed0fafe",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "create",
+      "fixedConfiguration": {
+        "rr": 2,
+        "pivotBars": 2,
+        "setupWindow": 4,
+        "confirmation": "engulfing",
+        "structure": false,
+        "major": false,
+        "retest": false,
+        "session": false,
+        "minGap": 0
+      }
     },
     {
       "id": "V2",
@@ -21,18 +34,41 @@
       "sourcePath": "Frontend/manual-replay/manual-replay-indicator.js",
       "sourceSha256": "70ab095cf44298f086a2f91dba6cdc24325e5ce87120218649f7401b9ed0fafe",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "create",
+      "fixedConfiguration": {
+        "rr": 2,
+        "pivotBars": 2,
+        "setupWindow": 4,
+        "confirmation": "engulfing",
+        "structure": false,
+        "major": false,
+        "retest": false,
+        "session": false,
+        "minGap": 0
+      }
     },
     {
       "id": "V3",
       "legacyDispatch": "optimize",
       "classification": "SEARCH_OR_RANKING",
-      "status": "UNAVAILABLE",
-      "reason": "Original search/ranking preserved in legacy; fixed candidate adapter not yet certified",
+      "status": "SUPPORTED_FIXED",
+      "reason": "One explicit original day-trading candidate using the original indicator signal family; optimizer/search/ranking never run",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "df2eecf290332a9257d9b2ff1d10480f251a33ac5451517cd261310920ec8075",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "optimize",
+      "fixedConfiguration": {
+        "rr": 2,
+        "setupWindow": 4,
+        "confirmation": "engulfing",
+        "retest": false,
+        "session": false,
+        "gapUnits": 0
+      }
     },
     {
       "id": "V4",
@@ -41,9 +77,17 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original fixed candidate only; chronological core occupancy; no original search or ranking migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "bb4b82a2500cf4f1c3e66122d844228323328955a275fa9ec2a4f6a3b003daef",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v4",
+      "fixedConfiguration": {
+        "engine": "range",
+        "lookback": 12,
+        "session": false,
+        "rr": 2
+      }
     },
     {
       "id": "V5",
@@ -52,9 +96,19 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original fixed candidate only; chronological core occupancy; no original search or ranking migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "e8adfcd1fff0d224147d349aa61bdf3ccd8c73c1de5ee5747e913e7d9a589f11",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v5",
+      "fixedConfiguration": {
+        "engine": "wick range",
+        "rr": 2,
+        "lookback": 24,
+        "flat": 0.5,
+        "costRatio": 3,
+        "wick": true
+      }
     },
     {
       "id": "V6",
@@ -63,9 +117,18 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original fixed candidate only; chronological core occupancy; no original search or ranking migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "76085250a0fd8ccde1ff645790886c4d0c4497fa2f992d89a3ba645c82b07019",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v6",
+      "fixedConfiguration": {
+        "rr": 1.5,
+        "confirmation": "engulfing",
+        "structure": true,
+        "wick": true,
+        "engine": "dynamic range"
+      }
     },
     {
       "id": "V7",
@@ -74,9 +137,19 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original fixed candidate only; chronological core occupancy; no original search or ranking migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "f327d9530f416bdcef0fb0ae87447ea429a405fb3bc3a1007064bc025d2b382a",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v7",
+      "fixedConfiguration": {
+        "engine": "range",
+        "side": "both",
+        "rr": 1.5,
+        "minSL": 5,
+        "maxCost": 0.1,
+        "bias": false
+      }
     },
     {
       "id": "V8",
@@ -85,9 +158,12 @@
       "status": "UNAVAILABLE",
       "reason": "Descriptive overlapping observations are not executable positions",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "7fe1043eb976f7f04294f06a9e7c219cffbc0c369b480240001d5c50ea355216",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v8",
+      "fixedConfiguration": null
     },
     {
       "id": "V9",
@@ -96,9 +172,16 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal/feature conditions, one explicit configuration; search/ranking never run",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "0b2210a6235c481f8e8d5c652c011cf56f23ce078e2c610b8fa774a13f41685a",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v9",
+      "fixedConfiguration": {
+        "event": "both",
+        "confirmation": "engulfing",
+        "minRR": 1.5
+      }
     },
     {
       "id": "V10",
@@ -107,9 +190,12 @@
       "status": "UNAVAILABLE",
       "reason": "Original report reuses V9 entries/counterfactuals; separate report adapter not migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "0b2210a6235c481f8e8d5c652c011cf56f23ce078e2c610b8fa774a13f41685a",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v9",
+      "fixedConfiguration": null
     },
     {
       "id": "V11",
@@ -118,9 +204,12 @@
       "status": "UNAVAILABLE",
       "reason": "Original report reuses V9 entries/counterfactuals; separate report adapter not migrated",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "0b2210a6235c481f8e8d5c652c011cf56f23ce078e2c610b8fa774a13f41685a",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v9",
+      "fixedConfiguration": null
     },
     {
       "id": "V12",
@@ -129,9 +218,16 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal/feature conditions, one explicit configuration; search/ranking never run",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "dffdae991a7e5789d09a5a49ec3da481551c9481461dba9b46d6993699c4ca49",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v12",
+      "fixedConfiguration": {
+        "engine": "Trend pullback",
+        "rr": 1.5,
+        "mult": 1
+      }
     },
     {
       "id": "V13",
@@ -140,9 +236,12 @@
       "status": "UNAVAILABLE",
       "reason": "Descriptive overlapping observations are not executable positions",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "b3aabba27d7195042e8b7607629f3679901b0e76efc59c3dc4cd408e67ad8d3d",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v13",
+      "fixedConfiguration": null
     },
     {
       "id": "V14",
@@ -151,9 +250,17 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original fixed configuration; next-open execution correction; no original ranking",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "6f92977b7f63d2b8b454a6eb5287e92714d271df1cfc073b04e0e3cd1e501ff5",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v14",
+      "fixedConfiguration": {
+        "tf": "M5",
+        "side": "BUY",
+        "confirmation": "engulf",
+        "rr": 1
+      }
     },
     {
       "id": "V15",
@@ -162,9 +269,21 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Explicit original unprotected market-entry candidates only; limit/protection modes remain unavailable; no optimization",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "bbb066c4c8cad5f482d8cfc1de41db0317afbf83aa0464e98a166711a428c42c",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v15",
+      "fixedConfiguration": {
+        "tf": "M5",
+        "side": "BUY",
+        "confirmation": "edge",
+        "entryMode": "market",
+        "stopMode": "structure",
+        "protect": false,
+        "biasTF": 15,
+        "rr": 1.5
+      }
     },
     {
       "id": "V16",
@@ -173,9 +292,14 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal rules; market entries and Original/Wide Original only; unsupported partial management rejected",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "b98f9e3e903cb503010cd1bc479c5bf34b4cf61af7705479b8fc5babeeac0978",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v16",
+      "fixedConfiguration": {
+        "tf": "M5"
+      }
     },
     {
       "id": "V17",
@@ -184,42 +308,72 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal rules; market entries and Original/Wide Original only; unsupported partial management rejected",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "febec4699128e7d4429b3ac61b8a5d74ab661d2e35b858d862a9eb4cd0ea98e6",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v17",
+      "fixedConfiguration": {
+        "tf": "H1",
+        "engine": "Range",
+        "structure": "Early",
+        "location": "Sweep",
+        "confirmation": "rejection",
+        "management": "Original"
+      }
     },
     {
       "id": "V18",
       "legacyDispatch": "adaptiveN",
       "classification": "OUTCOME_DEPENDENT_EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Requires causal fill/outcome feedback and strategy management extraction; no legacy outcomes reused",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Original adaptive N detector receives actual core outcomes; common2% daily closed-loss halt; no legacy future outcomes",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "88d5eb02f91b9c43f6584089f98caee8e84f3fdc8ef397618c96168f668000dc",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "adaptiveN",
+      "fixedConfiguration": {
+        "bufferPips": 7
+      }
     },
     {
       "id": "V19",
       "legacyDispatch": "n19",
-      "classification": "OUTCOME_DEPENDENT_EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Requires causal fill/outcome feedback and strategy management extraction; no legacy outcomes reused",
+      "classification": "EXECUTABLE_WITH_DIAGNOSTIC",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Original N breakout signals and explicit buffer/timeframe; pullback and descriptive recovery remain legacy",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "f08849e9b3e1e54086b08ca486217d1eab37cffca5898789ffeeb63f9a86b715",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "n19",
+      "fixedConfiguration": {
+        "tf": "M5",
+        "buffer": 0,
+        "entryMode": "Breakout"
+      }
     },
     {
       "id": "V20",
       "legacyDispatch": "n20",
       "classification": "OUTCOME_DEPENDENT_EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Requires causal fill/outcome feedback and strategy management extraction; no legacy outcomes reused",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Causal failed-N barrier observations use shared resolver; next-open/retest fixed candidates; descriptive race report remains legacy",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "0f8aab8382773fd420447db1d8da6a0d36560d75554fe07592511974a57a0b89",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "n20",
+      "fixedConfiguration": {
+        "buffer": 7,
+        "distance": 5,
+        "entryMode": "Next open",
+        "session": "All"
+      }
     },
     {
       "id": "V21",
@@ -228,9 +382,12 @@
       "status": "UNAVAILABLE",
       "reason": "Descriptive overlapping observations are not executable positions",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "1f3733bdcccc23afeb38263b4fbeca464c4bbd245bf177ba6d0389ac2e6cd147",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "n21",
+      "fixedConfiguration": null
     },
     {
       "id": "V22",
@@ -239,9 +396,17 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Four original engines selected explicitly one fixed configuration per run; no ranking",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "ec1951e1a39b7bd4156bb810b1c7f7350f6e67c739e4331fbb242d0e690c4570",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "n22",
+      "fixedConfiguration": {
+        "engine": "A M5 low rejection",
+        "stop": "10",
+        "exit": "2",
+        "session": "All"
+      }
     },
     {
       "id": "V8.1",
@@ -250,9 +415,12 @@
       "status": "UNAVAILABLE",
       "reason": "Descriptive overlapping observations are not executable positions",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "7fe1043eb976f7f04294f06a9e7c219cffbc0c369b480240001d5c50ea355216",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v8",
+      "fixedConfiguration": null
     },
     {
       "id": "V13.1",
@@ -261,108 +429,156 @@
       "status": "UNAVAILABLE",
       "reason": "Descriptive overlapping observations are not executable positions",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "b3aabba27d7195042e8b7607629f3679901b0e76efc59c3dc4cd408e67ad8d3d",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v13",
+      "fixedConfiguration": null
     },
     {
       "id": "V16.1",
       "legacyDispatch": "v161",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "c090444c3de8a2790282706a001d7073a9c6f4e689345268ee577599509fcada",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v161",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.2",
       "legacyDispatch": "v162",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "9ad771adef193b7279a0c4d0a63ab105b0189de378d3966357109bf5fb526b69",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v162",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.3",
       "legacyDispatch": "v163",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "507e69a98782cd9f31c361763c0094799844d273237c568574cc6365ec28129c",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v163",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.4",
       "legacyDispatch": "v164",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "66451a7f26e0e58259010aa7413f08e287f288922f007abccb86a17aaf2c1bc5",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v164",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.5",
       "legacyDispatch": "v165",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "003cf5f917b25f6b2f62797b53b010dbc32e8dcd72e846e799118f7f834314f1",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v165",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.6",
       "legacyDispatch": "v166",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "fa0f210c8fc070c34547e2a96cac1a40bc9a1c76cfee512041a982b74299f311",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v166",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.7",
       "legacyDispatch": "v167",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "59b3ba7672a27df2849cf3d216ea945536e5388104a6dd51959a83308b3ca57b",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v167",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.8",
       "legacyDispatch": "v168",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "160182cfb6ebd3604c8e55684a6ad4371b0cf04d72d63fa65609fe6fe98db7fe",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v168",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V16.9",
       "legacyDispatch": "v169",
       "classification": "EXECUTABLE",
-      "status": "UNAVAILABLE",
-      "reason": "Original conditions not yet extracted and fixture-certified; corrected mode unavailable",
+      "status": "SUPPORTED_FIXED",
+      "reason": "Only original first market-entry profile; all other original settings explicitly unavailable in corrected mode",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "a10cad2f064403cb57dd8347b813e7b3acbceb373effbbf87b1a42863db12d4b",
-      "ledgerCertification": "NOT_MIGRATED",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
+      "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v169",
+      "fixedConfiguration": {
+        "profile": "ORIGINAL_FIRST_MARKET"
+      }
     },
     {
       "id": "V17.1",
@@ -371,9 +587,19 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal rules; market entries and Original/Wide Original only; unsupported partial management rejected",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "4d3461c61752146a5a638ce300fdc146300c57b146c2b1eb827fa46c58a1b52c",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v171",
+      "fixedConfiguration": {
+        "tf": "M30",
+        "engine": "Boundary",
+        "structure": "Strict",
+        "location": "Sweep",
+        "confirmation": "rejection",
+        "management": "Original"
+      }
     },
     {
       "id": "V17.2",
@@ -382,9 +608,20 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal rules; market entries and Original/Wide Original only; unsupported partial management rejected",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "8ace3852ff24640987787c93ae7daaa9484e206a89b929bddc88944ae1995977",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v172",
+      "fixedConfiguration": {
+        "tf": "M5",
+        "engine": "Internal",
+        "structure": "Early",
+        "location": "Sweep",
+        "confirmation": "rejection",
+        "management": "Original",
+        "direction": "ALL"
+      }
     },
     {
       "id": "V17.3",
@@ -393,9 +630,21 @@
       "status": "SUPPORTED_FIXED",
       "reason": "Original fixed signal rules; market entries and Original/Wide Original only; unsupported partial management rejected",
       "sourcePath": "Frontend/manual-replay/indicator-backtest-worker.js",
-      "sourceSha256": "182ec794b97c789f1bcec17449d0d7d02935752184fff130a6e6c7feef4c8342",
+      "sourceSha256": "806effe4b117b01d557b5fc25a13ec93db0bf905fcd1446af7963c70f5393969",
       "ledgerCertification": "PENDING_PHASE3_VERIFICATION",
-      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f"
+      "sourceCommit": "abb2af4b959e7f5baf19895047a538449d37010f",
+      "sourceHashScope": "ENTIRE_FILE_AT_SOURCE_COMMIT",
+      "sourceFunction": "v173",
+      "fixedConfiguration": {
+        "tf": "M5",
+        "engine": "Internal",
+        "structure": "Early",
+        "location": "Sweep",
+        "confirmation": "rejection",
+        "management": "Original",
+        "parentTF": "M15",
+        "direction": "ALL"
+      }
     }
   ]
 }
