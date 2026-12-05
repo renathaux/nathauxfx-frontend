@@ -1,9 +1,9 @@
 self.window=self;
 importScripts('/manual-replay/manual-replay-indicator.js?v=6');
 importScripts('/manual-replay/historical-integrity.js?v=1','/manual-replay/integrity-backtest.js?v=1');
-importScripts('/manual-replay/research-execution.js?v=1','/manual-replay/research-strategies.js?v=1');
+importScripts('/manual-replay/research-rational.js?v=71','/manual-replay/research-execution.js?v=71','/manual-replay/research-strategies.js?v=71','/manual-replay/research-eligibility.js?v=71','/manual-replay/research-controlled.js?v=71');
 self.onmessage=({data})=>{try{
- if(data.researchRequest){self.postMessage(self.NathauxResearchStrategies.runRequest(data.researchRequest));return;}
+ if(data.researchRequest){self.postMessage(self.NathauxControlledResearch.runRequest(data.researchRequest));return;}
  if(data.integrityVersion===2){
   if(data.n22){self.postMessage(self.NathauxIntegrityBacktest.runV22(data));return;}
   if(data.optimize||data.day)throw Error('Integrity v2 does not optimize strategies');

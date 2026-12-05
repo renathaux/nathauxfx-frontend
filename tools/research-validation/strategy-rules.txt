@@ -1,0 +1,25 @@
+Controlled strategy admission requires deterministic written rules, not profit.
+V1 admitted configuration only: EURUSD; RR2;2-left/2-right confirmed M5 pivots;
+M5 sweep below/above last confirmed pivot and close back inside; later three-bar
+FVG; subsequent opposite-body engulf within4 bars; stop includes setup extremes;
+no optional filter. See independent reference_v1.py. Original signal source retained.
+Other Phase7 fixed configurations: V16.7/XAUUSD original first-market range sweep;
+V16.9/XAUUSD original H1 range sweep; V9/XAUUSD both events/engulf/minRR1.5;
+V7/XAUUSD range/both/RR1.5/minSL5/maxCost.1/biasfalse; V18/EURUSD buffer7.
+Their independently authored reference/signals.py rules and Phase7 evidence remain
+bound to unchanged canonical strategy bytes. No other profile/configuration is
+admitted as independently verified. Historical dependencies use conservative
+entire supplied prefix; any unknown gap makes affected signals uncertain. Initial
+EMA/ATR seeds are original first-observation seeds, not recovered prehistory.
+
+For every FUTURE strategy: identify immutable version and instrument/configuration;
+write all conditions, state resets, seeds, timeframes, availability and order rules;
+implement a separate Python signal oracle without canonical imports; supply
+nonempty known-answer profitable, losing, break-even and no-signal controls;
+add independent execution numerical cases, lookahead/future mutation, missing
+MTF observations, prefix/batch/incremental/replay/checkpoint and risk/cost tests;
+compare every signal/trade/fee/equity/drawdown sample in real worker/browser and
+authenticated backend; declare measured versus assumed execution inputs;
+bind actual source/input/configuration hashes. Failure or missing evidence blocks
+admission. Original inputs/rules are immutable. Do not accept profitability as
+validation. No V23 implementation is included.

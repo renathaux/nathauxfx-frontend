@@ -903,7 +903,7 @@
     if (!snapshot) { status.textContent = 'Waiting for replay…'; return; }
     if (snapshot.coreResult) {
       const core = snapshot.coreResult;
-      status.textContent = 'Shared core · V1 · ' + core.signals.length + ' signals · ' + (core.certified ? 'scoped execution; calendar unverified' : 'uncertified / quarantined');
+      status.textContent = 'Shared core · V1 · ' + core.signals.length + ' signals · ' + (core.certified ? 'scoped execution; '+core.eligibility?.inputStatus+'; calendar unverified' : 'uncertified / quarantined');
       const metrics = $('researchMetrics');
       if (metrics) metrics.textContent = 'Signal equity ' + (core.metrics.markedEquity == null ? '—' : money(core.metrics.markedEquity)) + ' · Closed DD ' + (core.metrics.closedDrawdown == null ? '—' : money(core.metrics.closedDrawdown)) + ' · Marked DD ' + (core.metrics.markedDrawdown == null ? '—' : money(core.metrics.markedDrawdown)) + ' · cost is a model assumption';
       return;
@@ -1005,7 +1005,7 @@
     if (state.indicatorEnabled && $('timeframe').value === '5m' && state.indicatorEngine) {
       try {
       state.indicatorError = null;
-      state.indicatorSnapshot = state.indicatorEngine.sync($('indicatorIntegrity')?.value === '3' ? state.candles : revealed, { signalStartIndex: state.initialIndex, endIndex: state.index, to: state.researchEnd, initialBalance: Number($('startingBalance').value), riskFraction: Number($('researchRisk')?.value) / 100, cost: Number($('researchCost')?.value), dataset: { revision: state.datasetRevision }, revision: state.datasetRevision });
+      state.indicatorSnapshot = state.indicatorEngine.sync($('indicatorIntegrity')?.value === '3' ? state.candles : revealed, { signalStartIndex: state.initialIndex, endIndex: state.index, to: state.researchEnd, initialBalance: Number($('startingBalance').value), riskFraction: Number($('researchRisk')?.value) / 100, cost: Number($('researchCost')?.value), symbol:$('symbol').value,dataset: { revision: state.datasetRevision }, revision: state.datasetRevision });
       LiveChart.setIndicatorOverlay?.(state.indicatorSnapshot);
       } catch (error) {
         state.indicatorSnapshot = null;
@@ -1552,6 +1552,14 @@
   renderAll();
 
   window.NathauxManualReplayResearchSnapshot = () => state.indicatorSnapshot;
+  window.NathauxManualReplayResearchCheckpoint = () => state.indicatorEngine.checkpoint();
+  window.NathauxManualReplayRestoreResearchCheckpoint = checkpoint => {
+    if ($('indicatorIntegrity').value!=='3') throw Error('Shared research mode required');
+    if(!Array.isArray(checkpoint?.candles))throw Error('Invalid research checkpoint');
+    if(checkpoint.candles.some((b,i)=>JSON.stringify(b)!==JSON.stringify(state.candles[i])))throw Error('Checkpoint is not the current immutable dataset prefix');
+    const restored=state.indicatorEngine.restore(checkpoint);
+    state.index=checkpoint.candles.length-1;state.indicatorSnapshot=restored;renderAll();return state.indicatorSnapshot;
+  };
 
   // Manual Replay should never open as an empty black chart. Load the default
   // one-year session immediately; the selected start still controls where

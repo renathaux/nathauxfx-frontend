@@ -1,0 +1,44 @@
+{
+  "schema": "controlled-strategy-admission/1",
+  "candidateSourceCommit": "c5bf145fc6c264dab2c422df6014c70929456517",
+  "admittedFixedProfiles": [
+    "V1",
+    "V16.7",
+    "V16.9",
+    "V9",
+    "V7",
+    "V18"
+  ],
+  "requirements": [
+    "writtenRules",
+    "independentSignalOracle",
+    "profitableLosingBreakeven",
+    "causalityFutureMutation",
+    "multiTimeframe",
+    "individualLedgerComparison",
+    "executionCostAssumptions",
+    "historicalDependencyExposure",
+    "realBrowserWorkerReplayRestore",
+    "authenticatedBackend"
+  ],
+  "boundFiles": {
+    "../../Frontend/manual-replay/research-strategies.js": "c8aab5ba7fd3616f2cb6322875dd04532740a85dab1daad80e54ea36fd3c814c",
+    "../../Frontend/manual-replay/research-execution.js": "b5b93c0b801d0aeec1f218a7dd55d498c855f49981b20527ea371fd621f266cb",
+    "../../Frontend/manual-replay/research-rational.js": "6cc588e99fe1c4ca4eb3e25a19d2a22368b44882cc5dece3d82c1aeac50d1e89",
+    "../../Frontend/manual-replay/research-controlled.js": "ffee3d86f5dacd9afa52c5f55fdc4bb52012238ab1c5c80a5e21cbbd9b7abadb",
+    "../../Frontend/manual-replay/research-eligibility.js": "b4a1583de7853f10423be8f4d56593581f62d9257024dce1069c5f4a85bec5f2",
+    "strategy-rules.txt": "5ef5d97a973b5e1c95b0c5ae7ac3096a53c0b72227ec3afec8ae3de37849d2b3",
+    "reference_v1.py": "0278b3a6e77e344803ba135dcc64a76ddd367effe908fa5248a0ca78ff912389",
+    "known-answers.json": "4b89d3dd2f386e0f4bc9963fd4fc2c88a07f678a9de5121b1390c07afe13914d",
+    "reference/signals.py": "ac4a64261d884ca84e5162a2ed10f1197e06fbacce7490c478258344204ba13b",
+    "reference/aggregation.py": "c02e66388c7d17df4ae478749cb7f30b3afaad8f665f6323c58dc0391decc539",
+    "reference/execution.py": "d07a987f1530537d6882bd1383e7bab6b8cbbf7ad788b65b25c04281a5c495e2",
+    "reference/market.py": "fb3d932dc2f639f048989ba1bee252bac1062a75a8ae4d93be1ee8bbf8d90c40",
+    "reference/__init__.py": "16bd95b4595043d8e45171975024cd27474674dc38388b92c648e55bf1133115",
+    "browser-gate.cjs": "70bcb5781ce7de8eda48ad54fb3ea79070bb8c47350581f04b2a3ac0ebcc3e3b",
+    "gate.py": "6ca95f79e3f1d88a77b1b1ba1f245dc10e8809bd3adb2ecd67b4243dce3abd73"
+  },
+  "newStrategies": "REJECT_UNTIL_SEPARATE_ORACLE_FIXTURES_APPLICATION_EVIDENCE_AND_EXPLICIT_VERSIONED_ADMISSION",
+  "fullHistoricalCertification": "WITHHELD",
+  "liveExecution": "NOT_GRANTED"
+}

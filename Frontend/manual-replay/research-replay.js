@@ -1,7 +1,7 @@
 /* Presentation bridge only: all signal, execution and accounting work stays in the shared registry/core. */
 (function(root,factory){
  const common=typeof module==='object'&&module.exports;
- const api=factory(common?require('./research-strategies.js'):root.NathauxResearchStrategies);
+ const api=factory(common?require('./research-controlled.js'):root.NathauxControlledResearch);
  if(common)module.exports=api;else root.NathauxResearchReplay=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(defaultRegistry){
  'use strict';
@@ -17,7 +17,7 @@
  function create(options={}){
   const registry=options.registry||defaultRegistry;
   if(!registry?.createRunner)throw Error('Shared research engine is unavailable');
-  let runner=null,keys=[],source=null,revision=null,configKey=null,cached=null;
+  let runner=null,keys=[],source=null,revision=null,configKey=null,cached=null,savedSettings=null;let revealed=[];
   function reset(){runner=null;keys=[];source=null;revision=null;configKey=null;cached=null;}
   function sync(candles,settings={}){
    const count=settings.endIndex==null?candles.length:Math.min(candles.length,settings.endIndex+1);
@@ -33,14 +33,16 @@
    // The UI retains one immutable source array. A replaced array or explicit revision
    // verifies the consumed prefix, while ordinary forward steps do no prefix scan.
    if(!rebuild&&source!==candles)for(let i=0;i<keys.length;i++)if(key(candles[i])!==keys[i]){rebuild=true;break;}
-   if(rebuild){runner=registry.createRunner({strategyId:'V1',candles:[],config,dataset:settings.dataset??options.dataset??null,calendar:settings.calendar??options.calendar??null});keys=[];cached=null;}
-   source=candles;revision=settings.revision;configKey=nextKey;
+   if(rebuild){runner=registry.createRunner({strategyId:'V1',symbol:settings.symbol??options.symbol??'EURUSD',candles:[],config,dataset:settings.dataset??options.dataset??null,calendar:settings.calendar??options.calendar??null});keys=[];cached=null;}
+   savedSettings={...settings,endIndex:count-1};revealed=candles.slice(0,count).map(b=>({...b}));source=candles;revision=settings.revision;configKey=nextKey;
    const advanced=count>keys.length;
    for(let i=keys.length;i<count;i++){runner.advance(candles[i]);keys.push(key(candles[i]));}
    if(advanced||!cached){cached=presentation(runner.snapshot(),count);cached.revealedThrough=stamp(candles[count-1])+STEP;}
    return cached;
   }
-  return {sync,reset,snapshot:()=>cached};
+  function checkpoint(){if(!cached)throw Error('No revealed research state');return {schema:'research-replay-event-state/1',engineVersion:'research-execution/4-exact-boundaries',candles:revealed,settings:savedSettings};}
+  function restore(raw){const c=JSON.parse(JSON.stringify(raw));if(c.schema!=='research-replay-event-state/1'||c.engineVersion!=='research-execution/4-exact-boundaries'||!Array.isArray(c.candles)||!c.candles.length||c.settings?.endIndex!==c.candles.length-1)throw Error('Invalid research checkpoint');reset();return sync(c.candles,c.settings);}
+  return {sync,reset,snapshot:()=>cached,checkpoint,restore};
  }
  return {create};
 });
