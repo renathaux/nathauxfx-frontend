@@ -5,9 +5,13 @@ self.onmessage=({data})=>{try{
  if(data.integrityVersion===2){
   if(data.n22){self.postMessage(self.NathauxIntegrityBacktest.runV22(data));return;}
   if(data.optimize||data.day)throw Error('Integrity v2 does not optimize strategies');
+  if(Object.keys(data).some(key=>data[key]&&(key==='adaptiveN'||/^v\d/.test(key)||/^n\d/.test(key))))throw Error('Unsupported legacy strategy in integrity v2; select V1 or V22 explicitly');
+  if(data.end!==undefined&&!Number.isFinite(data.end))throw Error('Invalid closed-candle cutoff');
   const calendar=self.NathauxHistoricalIntegrity.createCalendar(data.calendar);
+  if(calendar.verified&&data.dataset&&calendar.source!==data.dataset.source)throw Error('Calendar/data source mismatch');
+  const candles=data.end===undefined?data.candles:self.NathauxHistoricalIntegrity.validate(data.candles).filter(row=>row.t+300000<=data.end);
   const config={...(data.filters||{}),rr:data.rr,integrityVersion:2,classifyGap:calendar.classifyGap};
-  const result=self.NathauxReplayIndicator.create(config).sync(data.candles,{signalStartIndex:data.signalStartIndex});
+  const result=self.NathauxReplayIndicator.create(config).sync(candles,{signalStartIndex:data.signalStartIndex});
   self.postMessage({...result,variants:[],dataset:data.dataset||null,runMetadata:{engineRevision:'V1/integrity-2',codeRevision:data.codeRevision||null,start:data.start??null,end:data.end??null,signalStartIndex:data.signalStartIndex??0,cost:data.cost??0,riskFraction:data.risk??null,config:{...data.filters,rr:data.rr},executionPolicy:result.executionPolicy}});return;
  }
  if(data.n22){self.postMessage(n22(data));return;}

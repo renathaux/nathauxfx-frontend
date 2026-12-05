@@ -39,3 +39,5 @@ test('actual n22 integrity worker dispatch equals the versioned module ledgers',
  assert.ok(Array.isArray(actual.signals));assert.ok(Array.isArray(actual.ledgers));
  evidence.push({route:'n22/integrity-2',signals:actual.signals.length,ledgers:actual.ledgers.length,workerSignalsSha256:hash(actual.signals),moduleSignalsSha256:hash(expected.signals),workerLedgersSha256:hash(actual.ledgers),moduleLedgersSha256:hash(expected.ledgers)});
 });
+test('unsupported legacy flag never silently dispatches the shared V1 integrity strategy',()=>{assert.throws(()=>worker({integrityVersion:2,v4:true,candles:[]}),/unsupported|Unsupported/);});
+test('shared worker excludes forming and future candles at explicit cutoff',()=>{const candles=JSON.parse(fs.readFileSync(path.join(frontend,'replay-data/EURUSD/2025-07.json'),'utf8')).candles.slice(0,20);const end=Date.parse(candles[10].timestamp)+150000;const result=worker({integrityVersion:2,candles,end,rr:2});assert.equal(result.processedCandles,10);assert.deepEqual(ledger(result),ledger(indicator()().sync(candles.slice(0,10))));});
