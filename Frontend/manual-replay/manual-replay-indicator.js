@@ -26,6 +26,31 @@
 
   function create(options = {}) {
     const config = { ...DEFAULTS, ...options };
+    // Integrity v2 is opt-in: original strategy versions retain their original ledger.
+    const integrity = options.integrityVersion === 2;
+    let continuity = [], segmentStart = 0, higherTimeframeAvailableAt = null;
+    function validate(input) {
+      let previous = null;
+      return Array.from(input, (raw, rawIndex) => {
+        const value = raw?.timestamp ?? raw?.time;
+        const numeric = typeof value === 'number' && Number.isFinite(value);
+        const iso = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+        const milliseconds = numeric ? (value > 1e10 ? value : value * 1000) : iso ? Date.parse(value) : NaN;
+        const offset = iso && /[+-]\d{2}:\d{2}$/.test(value) ? (value.slice(-6,-5)==='+' ? 1 : -1) * (Number(value.slice(-5,-3))*60+Number(value.slice(-2)))*60000 : 0;
+        const calendarValid = !iso || (Number.isFinite(milliseconds) && new Date(milliseconds+offset).toISOString().slice(0,19)===value.slice(0,19));
+        const prices = ['open','high','low','close'];
+        const valid = calendarValid && Number.isSafeInteger(milliseconds) && milliseconds % 300000 === 0 &&
+          (previous === null || milliseconds > previous) &&
+          prices.every(key => typeof raw?.[key] === 'number' && Number.isFinite(raw[key])) &&
+          raw.low <= Math.min(raw.open, raw.close) && raw.high >= Math.max(raw.open, raw.close);
+        if (!valid) {
+          const error = new Error('Invalid M5 candle at raw index ' + rawIndex + ': require ordered unique grid timestamps and numeric OHLC bounds');
+          error.rawIndex = rawIndex; error.code = 'INVALID_CANDLE'; throw error;
+        }
+        previous = milliseconds;
+        return {time: milliseconds / 1000, open:raw.open, high:raw.high, low:raw.low, close:raw.close};
+      });
+    }
     let m15=[], bucket=[], bias='NEUTRAL', high=null, low=null;
     function structure(c){
       const key=Math.floor(c.time/900)*900;
@@ -35,6 +60,7 @@
       if(bucket.length!==3||bucket[0].time!==key||bucket[1].time!==key+300){bucket=[];return;}
       const b={high:Math.max(...bucket.map(x=>x.high)),low:Math.min(...bucket.map(x=>x.low)),close:c.close};bucket=[];
       if(high!==null&&b.close>high)bias='BUY';else if(low!==null&&b.close<low)bias='SELL';
+      higherTimeframeAvailableAt=c.time+300;
       m15.push(b);if(m15.length>5)m15.shift();if(m15.length===5){const p=m15[2],others=m15.filter((_,i)=>i!==2);if(others.every(x=>p.high>x.high))high=p.high;if(others.every(x=>p.low<x.low))low=p.low;}
     }
     function session(c){const d=new Date((c.time+300)*1000);const hour=d.getUTCHours();return hour>=7&&hour<21;}
@@ -56,6 +82,7 @@
       state.lastSignal = null; state.equityR = 0; state.peakR = 0; state.maxDrawdownR = 0;
       state.signalStartIndex = 0;
       m15=[];bucket=[];bias='NEUTRAL';high=null;low=null;
+      continuity=[];segmentStart=0;higherTimeframeAvailableAt=null;
     }
 
     function marker(candle, position, color, shape, text) {
@@ -65,7 +92,7 @@
     function updatePivots(index) {
       const right = config.major ? 5 : Math.max(1, Number(config.pivotBars) || 2);
       const pivotIndex = index - right;
-      if (pivotIndex < right) return;
+      if (pivotIndex < right + (integrity ? segmentStart : 0)) return;
       const pivot = state.candles[pivotIndex];
       const left = state.candles.slice(pivotIndex - right, pivotIndex);
       const rightBars = state.candles.slice(pivotIndex + 1, pivotIndex + right + 1);
@@ -80,17 +107,35 @@
     function resolveTrades(candle, index) {
       for (const trade of state.trades.slice(-1)) {
         if (trade.result || index <= trade.entryIndex) continue;
+        if (integrity) {
+          const openingStop = trade.side === 'BUY' ? candle.open <= trade.sl : candle.open >= trade.sl;
+          const openingTarget = trade.side === 'BUY' ? candle.open >= trade.tp : candle.open <= trade.tp;
+          if (openingStop || openingTarget) {
+            trade.result = openingStop ? 'LOSS' : 'WIN'; trade.exitIndex = index;
+            trade.exitTime = candle.time; trade.exitPrice = openingStop ? candle.open : trade.tp;
+            trade.fillPolicy = openingStop ? 'OPEN_STOP' : 'CAPPED_TARGET';
+            trade.r = openingTarget ? trade.rr : (trade.side === 'BUY' ? trade.exitPrice-trade.entry : trade.entry-trade.exitPrice)/trade.risk;
+            state.equityR += trade.r; state.peakR = Math.max(state.peakR,state.equityR);
+            state.maxDrawdownR = Math.max(state.maxDrawdownR,state.peakR-state.equityR);
+            continue;
+          }
+        }
         const stopHit = trade.side === 'BUY' ? candle.low <= trade.sl : candle.high >= trade.sl;
         const targetHit = trade.side === 'BUY' ? candle.high >= trade.tp : candle.low <= trade.tp;
         if (stopHit && targetHit) {
           trade.result = 'AMBIGUOUS';
           trade.exitIndex = index;
+          if (integrity) { trade.exitTime = candle.time+300; trade.fillPolicy = 'AMBIGUOUS_EXCLUDED'; }
           continue;
         }
         if (stopHit || targetHit) {
           trade.result = targetHit ? 'WIN' : 'LOSS';
           trade.exitIndex = index;
           trade.r = targetHit ? trade.rr : -1;
+          if (integrity) {
+            trade.exitPrice = targetHit ? trade.tp : trade.sl;
+            trade.exitTime = candle.time+300; trade.fillPolicy = 'INTRABAR_BOUNDARY';
+          }
           state.equityR += trade.r;
           state.peakR = Math.max(state.peakR, state.equityR);
           state.maxDrawdownR = Math.max(state.maxDrawdownR, state.peakR - state.equityR);
@@ -103,6 +148,24 @@
       if (!candle) return;
       const index = state.candles.length;
       const previous = state.candles[index - 1];
+      if (integrity && previous && candle.time-previous.time !== 300) {
+        let detail;
+        try { detail = typeof config.classifyGap === 'function' ? config.classifyGap(previous.time*1000,candle.time*1000) : null; }
+        catch (_) { detail = null; }
+        const classification = ['SCHEDULED_CLOSURE','UNEXPECTED_MISSING','UNVERIFIED_GAP'].includes(detail?.classification) ? detail.classification : 'UNVERIFIED_GAP';
+        continuity.push({ ...detail, classification, previousIndex:index-1, nextIndex:index, previousTime:previous.time, nextTime:candle.time });
+        bucket=[]; // Never aggregate a partial HTF candle across a closure.
+        state.setup=null;
+        if (classification !== 'SCHEDULED_CLOSURE') {
+          m15=[];bias='NEUTRAL';high=null;low=null;segmentStart=index;higherTimeframeAvailableAt=null;
+          state.swingHigh=null;state.swingLow=null;
+          for (const trade of state.trades) if (!trade.result) {
+            trade.result='QUARANTINED';trade.quarantinedAt=candle.time;
+            trade.quarantineReason=classification;trade.fillPolicy='UNKNOWN_PATH_NO_FILL';
+          }
+          for (const zone of state.zones) if (zone.endIndex===null) { zone.endIndex=index;zone.invalidationReason=classification; }
+        }
+      }
       state.candles.push(candle);
       structure(candle);
       for (const zone of state.zones) {
@@ -122,7 +185,7 @@
           : Math.max(setup.extreme, candle.high);
         if (index - setup.sweepIndex > config.setupWindow) {
           state.setup = null;
-        } else if (!setup.fvgIndex && index > setup.sweepIndex && index >= 2) {
+        } else if (!setup.fvgIndex && index > setup.sweepIndex && index >= 2 + (integrity ? segmentStart : 0)) {
           const twoBack = state.candles[index - 2];
           const gapFound = setup.side === 'BUY' ? candle.low > twoBack.high : candle.high < twoBack.low;
           if (gapFound) {
@@ -145,6 +208,11 @@
               rr, risk, entryIndex: index, entryTime: candle.time, result: null, r: null,
               sweepPrice: setup.sweepPrice, fvg: setup.fvg, structure: bias,
             };
+            if (integrity) Object.assign(trade, {
+              signalCandleTime:candle.time, signalTime:candle.time+300, availableAt:candle.time+300,
+              entryTime:candle.time+300, entryModel:'SIGNAL_CLOSE',
+              entryAssumption:'Signal-close reference price; execution attainability is not guaranteed',
+            });
             state.trades.push(trade);
             marker(candle, setup.side === 'BUY' ? 'belowBar' : 'aboveBar',
               setup.side === 'BUY' ? '#18b994' : '#ef5350',
@@ -171,7 +239,8 @@
     }
 
     function sync(rawCandles, { signalStartIndex = 0 } = {}) {
-      const input = Array.isArray(rawCandles) ? rawCandles : [];
+      if (integrity && !Array.isArray(rawCandles)) throw new TypeError('Candles must be an array');
+      const input = integrity ? validate(rawCandles) : Array.isArray(rawCandles) ? rawCandles : [];
       const first = input.length ? candleOf(input[0]) : null;
       const previousFirst = state.candles[0];
       const replayChanged = Boolean(first && previousFirst && (
@@ -181,7 +250,8 @@
       ));
       const startIndex = Math.max(0, Math.floor(Number(signalStartIndex) || 0));
       const activationChanged = startIndex !== state.signalStartIndex;
-      if (input.length < state.candles.length || replayChanged || activationChanged) {
+      const corrected = integrity && state.candles.some((bar,index) => !input[index] || ['time','open','high','low','close'].some(key=>bar[key]!==input[index][key]));
+      if (input.length < state.candles.length || replayChanged || activationChanged || corrected) {
         reset();
         state.signalStartIndex = startIndex;
       }
@@ -197,10 +267,16 @@
       const resolved = state.trades.filter((trade) => trade.result === 'WIN' || trade.result === 'LOSS');
       const wins = resolved.filter((trade) => trade.result === 'WIN');
       const losses = resolved.filter((trade) => trade.result === 'LOSS');
-      const grossWinR = wins.reduce((sum, trade) => sum + trade.rr, 0);
-      const grossLossR = losses.length;
+      const grossWinR = wins.reduce((sum, trade) => sum + (integrity ? trade.r : trade.rr), 0);
+      const grossLossR = integrity ? losses.reduce((sum,trade)=>sum-trade.r,0) : losses.length;
       const activeTrade = [...state.trades].reverse().find((trade) => !trade.result) || null;
       return {
+        ...(integrity ? {
+          integrityVersion:2,
+          structureState:{bias, swingHigh:state.swingHigh ? {...state.swingHigh} : null, swingLow:state.swingLow ? {...state.swingLow} : null, higherTimeframeBars:m15.length, higherTimeframeAvailableAt},
+          continuity:continuity.map(gap=>({...gap})),
+          executionPolicy:{entry:'SIGNAL_CLOSE_REFERENCE_NOT_GUARANTEED',stop:'ACTUAL_OPEN_THEN_BOUNDARY',target:'CAPPED_AT_TARGET',ambiguity:'excluded',unknownGap:'QUARANTINE_NO_FILL'},
+        } : {}),
         trades: state.trades.map(trade => ({ ...trade })),
         markers: state.markers.slice(),
         zones: state.zones.map(zone => ({ ...zone })),
@@ -209,6 +285,8 @@
         lastSignal: state.lastSignal ? { ...state.lastSignal } : null,
         fvg: state.setup?.fvg || state.lastSignal?.fvg || null,
         stats: {
+          ...(integrity ? { ambiguityPolicy:'excluded', quarantined:state.trades.filter(trade=>trade.result==='QUARANTINED').length,
+            quarantinedRisk:state.trades.filter(trade=>trade.result==='QUARANTINED').reduce((sum,trade)=>sum+trade.risk,0) } : {}),
           signals: state.trades.length,
           resolved: resolved.length,
           wins: wins.length,
