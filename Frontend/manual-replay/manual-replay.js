@@ -881,6 +881,7 @@
   }
 
   function createReplayIndicator() {
+    if ($('indicatorIntegrity')?.value === '3') return window.NathauxResearchReplay.create({ rr: state.indicatorRR });
     const integrity = $('indicatorIntegrity')?.value === '2';
     const calendar = window.NathauxHistoricalIntegrity?.createCalendar();
     return window.NathauxReplayIndicator?.create({rr:state.indicatorRR,...(integrity?{integrityVersion:2,classifyGap:calendar?.classifyGap}:{})}) || null;
@@ -895,9 +896,19 @@
       button.setAttribute('aria-pressed', String(state.indicatorEnabled));
     }
     if (!status) return;
+    if ($('researchMetrics')) $('researchMetrics').textContent = '';
+    if (state.indicatorError) { status.textContent = state.indicatorError; return; }
     if (!state.indicatorEnabled) { status.textContent = 'Indicator paused'; return; }
     if ($('timeframe')?.value !== '5m') { status.textContent = 'M5 only — select 5m'; return; }
     if (!snapshot) { status.textContent = 'Waiting for replay…'; return; }
+    if (snapshot.coreResult) {
+      const core = snapshot.coreResult;
+      status.textContent = 'Shared core · V1 · ' + core.signals.length + ' signals · ' + (core.certified ? 'scoped execution; calendar unverified' : 'uncertified / quarantined');
+      const metrics = $('researchMetrics');
+      if (metrics) metrics.textContent = 'Signal equity ' + (core.metrics.markedEquity == null ? '—' : money(core.metrics.markedEquity)) + ' · Closed DD ' + (core.metrics.closedDrawdown == null ? '—' : money(core.metrics.closedDrawdown)) + ' · Marked DD ' + (core.metrics.markedDrawdown == null ? '—' : money(core.metrics.markedDrawdown)) + ' · cost is a model assumption';
+      return;
+    }
+    if ($('researchMetrics')) $('researchMetrics').textContent = '';
     const stats = snapshot.stats;
     const setup = snapshot.setup;
     const latest = snapshot.lastSignal;
@@ -905,7 +916,7 @@
       ? (setup.fvgIndex == null ? setup.side + ' sweep found · waiting for FVG' : setup.side + ' FVG found · waiting for engulfing')
       : latest ? latest.side + ' signal · ' + latest.rr.toFixed(1) + 'R target'
       : 'Waiting for liquidity sweep';
-    status.textContent = (snapshot.integrityVersion===2?'Integrity v2 · calendar UNVERIFIED · quarantined '+stats.quarantined+' · ':'Legacy · ') + 'Signals ' + stats.signals + ' · ' + detail;
+    status.textContent = (snapshot.integrityVersion===2?'Integrity v2 · UNCERTIFIED · calendar UNVERIFIED · quarantined '+stats.quarantined+' · ':'Legacy · UNCERTIFIED · ') + 'Signals ' + stats.signals + ' · ' + detail;
   }
 
   function renderChart() {
@@ -992,8 +1003,15 @@
     });
     state.chartNeedsFit = false;
     if (state.indicatorEnabled && $('timeframe').value === '5m' && state.indicatorEngine) {
-      state.indicatorSnapshot = state.indicatorEngine.sync(revealed, { signalStartIndex: state.initialIndex });
+      try {
+      state.indicatorError = null;
+      state.indicatorSnapshot = state.indicatorEngine.sync($('indicatorIntegrity')?.value === '3' ? state.candles : revealed, { signalStartIndex: state.initialIndex, endIndex: state.index, to: state.researchEnd, initialBalance: Number($('startingBalance').value), riskFraction: Number($('researchRisk')?.value) / 100, cost: Number($('researchCost')?.value), dataset: { revision: state.datasetRevision }, revision: state.datasetRevision });
       LiveChart.setIndicatorOverlay?.(state.indicatorSnapshot);
+      } catch (error) {
+        state.indicatorSnapshot = null;
+        state.indicatorError = 'Shared research unavailable: ' + error.message;
+        LiveChart.clearIndicatorOverlay?.();
+      }
     } else {
       LiveChart.clearIndicatorOverlay?.();
       state.indicatorSnapshot = null;
@@ -1013,7 +1031,7 @@
       $('currentPrice').textContent = '—'; $('currentTime').textContent = 'No candle loaded'; $('ohlc').textContent = 'O — H — L — C —'; return;
     }
     $('currentPrice').textContent = price(c.close);
-    const closedMode = $('indicatorIntegrity')?.value === '2';
+    const closedMode = ['2', '3'].includes($('indicatorIntegrity')?.value);
     const periodMs = $('timeframe')?.value === '1h' ? 3600000 : $('timeframe')?.value === '15m' ? 900000 : 300000;
     $('currentTime').textContent = closedMode ? 'Closed at ' + new Date(Date.parse(c.timestamp)+periodMs).toLocaleString() : new Date(c.timestamp).toLocaleString();
     $('ohlc').textContent = `O ${price(c.open)}  H ${price(c.high)}  L ${price(c.low)}  C ${price(c.close)}`;
@@ -1087,6 +1105,7 @@
       }
 
       state.candles = result.candles;
+      state.researchEnd = Date.parse(end);
       state.datasetRevision = result.dataset?.revision || null;
       state.warmupAvailability = result.warmup || null;
       state.indicatorEngine?.reset?.();
@@ -1449,7 +1468,7 @@
     renderAll();
   });
   $('loadBtn').addEventListener('click', loadReplay);
-  $('symbol').addEventListener('change', () => { void loadReplay(); });
+  $('symbol').addEventListener('change', () => { if ($('researchCost')) $('researchCost').value = $('symbol').value === 'XAUUSD' ? '0.1' : '0.0001'; void loadReplay(); });
   $('timeframe').addEventListener('change', () => { void loadReplay(); });
   $('indicatorToggleBtn')?.addEventListener('click', () => {
     state.indicatorEnabled = !state.indicatorEnabled;
@@ -1459,6 +1478,7 @@
   $('indicatorIntegrity')?.addEventListener('change', () => {
     state.indicatorEngine = createReplayIndicator(); state.indicatorSnapshot=null; renderAll();
   });
+  for (const id of ['researchRisk', 'researchCost', 'startingBalance']) $(id)?.addEventListener('change', () => { state.indicatorEngine?.reset?.(); renderAll(); });
   $('indicatorRr')?.addEventListener('change', () => {
     state.indicatorRR = Number($('indicatorRr').value) || 2;
     state.indicatorEngine = createReplayIndicator();
@@ -1529,6 +1549,8 @@
   syncDrawingToolButtons(null);
   renderMetrics();
   renderAll();
+
+  window.NathauxManualReplayResearchSnapshot = () => state.indicatorSnapshot;
 
   // Manual Replay should never open as an empty black chart. Load the default
   // one-year session immediately; the selected start still controls where
