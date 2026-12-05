@@ -216,6 +216,29 @@
           "structure": 0
         }
       ]
+    },
+    "knownAnswer": {
+      "signalCount": 1,
+      "tradeCount": 1,
+      "metrics.closedEquity": 10200,
+      "metrics.markedEquity": 10200,
+      "metrics.closedDrawdown": 0,
+      "metrics.markedDrawdown": 0,
+      "signals.0.signalIndex": 8,
+      "signals.0.signalCandleTime": 1751330400000,
+      "signals.0.signalTime": 1751330700000,
+      "signals.0.availableAt": 1751330700000,
+      "signals.0.side": 1,
+      "trades.0.entryTime": 1751330700000,
+      "trades.0.exitTime": 1751331000000,
+      "trades.0.entry": 12,
+      "trades.0.stop": 4,
+      "trades.0.target": 28,
+      "trades.0.quantity": 12.5,
+      "trades.0.initialRiskCash": 100,
+      "trades.0.entryFee": 0,
+      "trades.0.exitFee": 0,
+      "trades.0.netPnl": 200
     }
   },
   {
@@ -435,6 +458,29 @@
           "structure": 0
         }
       ]
+    },
+    "knownAnswer": {
+      "signalCount": 1,
+      "tradeCount": 1,
+      "metrics.closedEquity": 9900,
+      "metrics.markedEquity": 9900,
+      "metrics.closedDrawdown": 100,
+      "metrics.markedDrawdown": 100,
+      "signals.0.signalIndex": 8,
+      "signals.0.signalCandleTime": 1751330400000,
+      "signals.0.signalTime": 1751330700000,
+      "signals.0.availableAt": 1751330700000,
+      "signals.0.side": 1,
+      "trades.0.entryTime": 1751330700000,
+      "trades.0.exitTime": 1751331000000,
+      "trades.0.entry": 12,
+      "trades.0.stop": 4,
+      "trades.0.target": 28,
+      "trades.0.quantity": 12.5,
+      "trades.0.initialRiskCash": 100,
+      "trades.0.entryFee": 0,
+      "trades.0.exitFee": 0,
+      "trades.0.netPnl": -100
     }
   },
   {
@@ -654,6 +700,29 @@
           "structure": 0
         }
       ]
+    },
+    "knownAnswer": {
+      "signalCount": 1,
+      "tradeCount": 1,
+      "metrics.closedEquity": 10000,
+      "metrics.markedEquity": 10000,
+      "metrics.closedDrawdown": 100,
+      "metrics.markedDrawdown": 0,
+      "signals.0.signalIndex": 8,
+      "signals.0.signalCandleTime": 1751330400000,
+      "signals.0.signalTime": 1751330700000,
+      "signals.0.availableAt": 1751330700000,
+      "signals.0.side": 1,
+      "trades.0.entryTime": 1751330700000,
+      "trades.0.exitTime": 1751331000000,
+      "trades.0.entry": 12,
+      "trades.0.stop": 4,
+      "trades.0.target": 28,
+      "trades.0.quantity": 12.5,
+      "trades.0.initialRiskCash": 100,
+      "trades.0.entryFee": 100,
+      "trades.0.exitFee": 100,
+      "trades.0.netPnl": 0
     }
   },
   {
@@ -749,6 +818,14 @@
         "revision": "phase71-v1-controls"
       }
     },
-    "expectedEquity": 10000
+    "expectedEquity": 10000,
+    "knownAnswer": {
+      "signalCount": 0,
+      "tradeCount": 0,
+      "metrics.closedEquity": 10000,
+      "metrics.markedEquity": 10000,
+      "metrics.closedDrawdown": 0,
+      "metrics.markedDrawdown": 0
+    }
   }
 ]

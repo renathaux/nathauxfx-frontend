@@ -11,6 +11,20 @@ def validate_fixture_classes(id,contract,cases):
   assert id in {'V16.7','V16.9','V9','V7','V18'},'A new strategy cannot borrow retained Phase7 admission'
  else:assert {'profitable','losing','break-even','no-signal'}<=set(x['name']for x in cases),'New strategies need four explicit known-answer classes'
 
+def check_known_answer(case,result):
+ from admission_checks import compare
+ anchors=case.get('knownAnswer');assert isinstance(anchors,dict),'Independent explicit known-answer ledger anchors required'
+ counts={'signalCount':len(result['signals']),'tradeCount':len(result['trades'])}
+ assert {'signalCount','tradeCount','metrics.closedEquity','metrics.markedEquity','metrics.closedDrawdown','metrics.markedDrawdown'}<=set(anchors),'Known-answer count/equity/drawdown anchors required'
+ for i in range(len(result['signals'])):assert {f'signals.{i}.'+k for k in ['signalIndex','signalCandleTime','signalTime','availableAt','side']}<=set(anchors),'Independent signal timestamp anchors required'
+ for i in range(len(result['trades'])):assert {f'trades.{i}.'+k for k in ['entryTime','exitTime','entry','stop','target','quantity','initialRiskCash','entryFee','exitFee','netPnl']}<=set(anchors),'Independent trade/risk/cost anchors required'
+ for path,value in anchors.items():
+  actual=counts[path]if path in counts else result
+  if path not in counts:
+   for key in path.split('.'):actual=actual[int(key)]if isinstance(actual,list)else actual[key]
+  compare(actual,value,'.'+path)
+ if case['name']!='no-signal':assert any(t.get('exitPrice')is not None and t.get('netPnl')is not None for t in result['trades']),'Outcome controls need an observed closed trade'
+
 def main():
  c=json.loads((W/'admission.json').read_text());node=sys.argv[1]if len(sys.argv)>1 else'node'
  for rel,h in c['boundFiles'].items():
@@ -31,8 +45,10 @@ def main():
    assert all(s.get('entryType','MARKET')=='MARKET'and not any(k in s for k in ['partialExits','management','trailingStop','breakEven','scaleIn'])for s in expected['signals']),'Unsupported signal execution feature'
    if not contract.get('retainedPhase7Scope'):
     assert expected['metrics']['closedEquity']==case['expectedEquity'],case['name'];delta=case['expectedEquity']-q['config']['initialBalance'];assert case['name']=='profitable'and delta>0 or case['name']=='losing'and delta<0 or case['name']in ['break-even','no-signal']and delta==0
-    assert bool(expected['signals'])==(case['name']!='no-signal')
-   raw=subprocess.check_output([node,'-e',NODE_CHECK,str(F/'research-controlled.js')],input=json.dumps(q),text=True);actual=json.loads(raw);compare(semantic(actual['full'],q['config']['from']),semantic(expected,q['config']['from']));compare(actual['full'],actual['incremental'])
+    assert bool(expected['signals'])==(case['name']!='no-signal');check_known_answer(case,expected)
+   raw=subprocess.check_output([node,'-e',NODE_CHECK,str(F/'research-controlled.js')],input=json.dumps(q),text=True);actual=json.loads(raw);
+   if not contract.get('retainedPhase7Scope'):assert actual['full']['eligibility']['inputStatus']=='ELIGIBLE_DECLARED_INPUTS','New strategy controls must use eligible declared inputs'
+   compare(semantic(actual['full'],q['config']['from']),semantic(expected,q['config']['from']));compare(actual['full'],actual['incremental'])
    for state in actual['prefixes']:
     compare(state['prepared'],state['truncated']);compare(state['prepared'],state['mutated']);prefix=q['candles'][:state['cut']];ref=oracle(module,q,prefix);truncated=oracle(module,{**q,'candles':prefix},prefix);mut=copy.deepcopy(q)
     for row in mut['candles'][len(prefix):]:

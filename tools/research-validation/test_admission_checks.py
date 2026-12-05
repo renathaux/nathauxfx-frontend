@@ -1,6 +1,6 @@
 import unittest,tempfile,pathlib,copy,types,json
 from admission_checks import compare,independent_module,oracle,semantic
-from gate import validate_fixture_classes
+from gate import validate_fixture_classes,check_known_answer
 from reference_v1 import Oracle
 class GateChecks(unittest.TestCase):
  def test_future_registration_cannot_borrow_retained_admission(self):
@@ -9,6 +9,8 @@ class GateChecks(unittest.TestCase):
   with self.assertRaises(AssertionError):validate_fixture_classes('V1',{'executionFeatures':['MARKET_NEXT_OPEN']},[{'name':'profitable'},{'name':'losing'}])
  def test_unsupported_feature_declaration_rejected(self):
   with self.assertRaisesRegex(AssertionError,'Unsupported controlled execution features'):validate_fixture_classes('V1',{'executionFeatures':['PARTIAL_EXITS']},[])
+ def test_missing_independent_ledger_anchors_rejected(self):
+  with self.assertRaisesRegex(AssertionError,'known-answer ledger anchors'):check_known_answer({'name':'profitable'},{})
  def test_canonical_dependency_rejected(self):
   with tempfile.TemporaryDirectory()as d:
    p=pathlib.Path(d);(p/'bad_oracle.py').write_text('import subprocess\n')
