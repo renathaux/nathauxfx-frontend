@@ -5,6 +5,8 @@ def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 NODE_CHECK="""let text='';process.stdin.on('data',b=>text+=b);process.stdin.on('end',()=>{const C=require(process.argv[1]),q=JSON.parse(text),full=C.runRequest(q),cuts=[...new Set([Math.max(1,Math.floor(q.candles.length/2)),q.candles.length-1,...full.signals.map(s=>s.signalIndex+1)])].filter(c=>c>0&&c<q.candles.length).sort((a,b)=>a-b);const prefixes=cuts.map(cut=>{const prefix=q.candles.slice(0,cut),mut=q.candles.map((x,i)=>i<cut?x:{...x,open:x.open*1.25,high:x.high*1.25,low:x.low*1.25,close:x.close*1.25});const state=rows=>{const r=C.createRunner({...q,candles:rows});for(const b of prefix)r.advance(b);return r.snapshot()};return{cut,prepared:state(q.candles),truncated:state(JSON.parse(JSON.stringify(prefix))),mutated:state(mut)}});const incremental=C.createRunner(q);for(const b of q.candles)incremental.advance(b);process.stdout.write(JSON.stringify({full,incremental:incremental.finish(),prefixes}))});"""
 
 def validate_fixture_classes(id,contract,cases):
+ supported={'MARKET_NEXT_OPEN','SINGLE_POSITION','FIXED_SL_TP','DECLARED_ROUND_TRIP_PRICE_COST','HORIZON_TIMEOUT','DECLARED_QUANTITY_STEP','DAILY_CLOSED_LOSS_GUARD'}
+ features=contract.get('executionFeatures');assert isinstance(features,list)and features and set(features)<=supported,'Unsupported controlled execution features'
  if contract.get('retainedPhase7Scope'):
   assert id in {'V16.7','V16.9','V9','V7','V18'},'A new strategy cannot borrow retained Phase7 admission'
  else:assert {'profitable','losing','break-even','no-signal'}<=set(x['name']for x in cases),'New strategies need four explicit known-answer classes'
@@ -26,6 +28,7 @@ def main():
   for case in cases:
    q=case['request'];assert q['strategyId']==id and q['symbol']==contract['symbol'];assert all(k in q['config']for k in ['from','to','initialBalance','riskFraction','cost','configuration']),'Explicit execution and cost assumptions required'
    expected=oracle(module,q)
+   assert all(s.get('entryType','MARKET')=='MARKET'and not any(k in s for k in ['partialExits','management','trailingStop','breakEven','scaleIn'])for s in expected['signals']),'Unsupported signal execution feature'
    if not contract.get('retainedPhase7Scope'):
     assert expected['metrics']['closedEquity']==case['expectedEquity'],case['name'];delta=case['expectedEquity']-q['config']['initialBalance'];assert case['name']=='profitable'and delta>0 or case['name']=='losing'and delta<0 or case['name']in ['break-even','no-signal']and delta==0
     assert bool(expected['signals'])==(case['name']!='no-signal')

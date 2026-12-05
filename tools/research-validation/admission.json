@@ -36,7 +36,7 @@
     "reference/market.py": "fb3d932dc2f639f048989ba1bee252bac1062a75a8ae4d93be1ee8bbf8d90c40",
     "reference/__init__.py": "16bd95b4595043d8e45171975024cd27474674dc38388b92c648e55bf1133115",
     "browser-gate.cjs": "89ef12849cc1fee82d1bc2726ab1820476ee53df771f05a5d6374398ed03c999",
-    "gate.py": "c49d6f44d4b24d5f4b074ada40070da1285092e10b7ab0557c3424cf3536fd42",
+    "gate.py": "0b57cd6203b2577d7746b81514399f00fa4a65e9420a7001a99ab77c0bd9ab9c",
     "../../Frontend/manual-replay/research-replay.js": "8ce94e0fb956ab3e980e4a7b7d22fa1593cbf78ddc659fb46b0c09a29c144e4e",
     "../../Frontend/manual-replay/research-integration.test.cjs": "d4c1d4392cccec46fac18b91ba23ebf5d11a46219388c7c9c54092ae1d1de471",
     "../../Frontend/manual-replay/indicator-backtest-worker.js": "14d2ca92bb7c54ff5441d1b4b4a8db8d9caa23b4c898db8d8c46a6b370048920",
@@ -47,9 +47,9 @@
     "retained-V9.json": "b68337a3118f9e4d30e0e211ab7e3bd50643df6c351b030ff19a5a5a92f1e4e1",
     "retained-V7.json": "1f8073950409a5389d098c8810f979f700d994253e33bd7141338566a373727a",
     "retained-V18.json": "063d22f5829ebbf8ec415878a493fd6c17900ceb760c2db817e8a8b79f96ca79",
-    "test_admission_checks.py": "60c16e1ec908364bf2146fff61d7df5ddd87272767ed3009cb2f8ea35f2f83a3",
+    "test_admission_checks.py": "8288b278cf3930671c855ecfa63ff2ed000be592a58083f64b3fc845fcf51183",
     "release_gate.py": "5757b5dfd8b152a8c8e8cda8d95406844e18fca617db4b31b80f8cafbf524c84",
-    "new-strategy-contract.template.json": "0e70c81add2ff8add8736fb077b27b5509ec66bf85edd4507d3d70d125b920a2",
+    "new-strategy-contract.template.json": "4f3f70129abf08d73d72166b67215b4368f66bca217f50f976d12784b64c025a",
     "build_production_verification.py": "14815803c71745b1e842f4e1bab5468d26a9c0da38b271ac422c49550c5862b9",
     "production-page.template.html": "bc1478296a26cd799c1bd5cd0c5e9808e90d218f2ad47065fdb7e8b24de3b4dd"
   },
@@ -62,42 +62,96 @@
       "oracleModule": "reference_fixed",
       "fixtures": "retained-V16.7.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": true
+      "retainedPhase7Scope": true,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     },
     "V16.9": {
       "symbol": "XAUUSD",
       "oracleModule": "reference_fixed",
       "fixtures": "retained-V16.9.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": true
+      "retainedPhase7Scope": true,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     },
     "V9": {
       "symbol": "XAUUSD",
       "oracleModule": "reference_fixed",
       "fixtures": "retained-V9.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": true
+      "retainedPhase7Scope": true,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     },
     "V7": {
       "symbol": "XAUUSD",
       "oracleModule": "reference_fixed",
       "fixtures": "retained-V7.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": true
+      "retainedPhase7Scope": true,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     },
     "V18": {
       "symbol": "EURUSD",
       "oracleModule": "reference_fixed",
       "fixtures": "retained-V18.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": true
+      "retainedPhase7Scope": true,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     },
     "V1": {
       "symbol": "EURUSD",
       "oracleModule": "reference_v1",
       "fixtures": "known-answers.json",
       "writtenRules": "strategy-rules.txt",
-      "retainedPhase7Scope": false
+      "retainedPhase7Scope": false,
+      "executionFeatures": [
+        "MARKET_NEXT_OPEN",
+        "SINGLE_POSITION",
+        "FIXED_SL_TP",
+        "DECLARED_ROUND_TRIP_PRICE_COST",
+        "HORIZON_TIMEOUT",
+        "DECLARED_QUANTITY_STEP",
+        "DAILY_CLOSED_LOSS_GUARD"
+      ]
     }
   }
 }

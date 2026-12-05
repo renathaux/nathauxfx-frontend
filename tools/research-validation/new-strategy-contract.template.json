@@ -1,1 +1,29 @@
-{"status":"UNADMITTED_TEMPLATE","symbol":"REQUIRED","oracleModule":"REQUIRED_LOCAL_INDEPENDENT_PYTHON_MODULE_WITH_PREPARE","fixtures":"REQUIRED_OWN_FOUR_CLASS_FIXTURES.json","writtenRules":"REQUIRED_OWN_DETERMINISTIC_RULES.txt","retainedPhase7Scope":false,"requiredStages":["gate.py","actual browser-gate.cjs","authenticated research-only backend candidate","release_gate.py with actual source-bound production receipts"],"note":"A new contract is blocked until implemented, independently verified and explicitly versioned. This template registers no strategy and contains no V23."}
+{
+  "status": "UNADMITTED_TEMPLATE",
+  "symbol": "REQUIRED",
+  "oracleModule": "REQUIRED_LOCAL_INDEPENDENT_PYTHON_MODULE_WITH_PREPARE",
+  "fixtures": "REQUIRED_OWN_FOUR_CLASS_FIXTURES.json",
+  "writtenRules": "REQUIRED_OWN_DETERMINISTIC_RULES.txt",
+  "retainedPhase7Scope": false,
+  "requiredStages": [
+    "gate.py",
+    "actual browser-gate.cjs",
+    "authenticated research-only backend candidate",
+    "release_gate.py with actual source-bound production receipts"
+  ],
+  "note": "A new contract is blocked until implemented, independently verified and explicitly versioned. This template registers no strategy and contains no V23.",
+  "executionFeatures": [
+    "MARKET_NEXT_OPEN",
+    "SINGLE_POSITION",
+    "FIXED_SL_TP",
+    "DECLARED_ROUND_TRIP_PRICE_COST"
+  ],
+  "unsupportedUntilSeparatelyImplementedAndVerified": [
+    "LIMIT_ORDERS",
+    "PARTIAL_EXITS",
+    "TRAILING_STOPS",
+    "BREAK_EVEN_PROTECTION",
+    "SCALE_IN",
+    "MULTIPLE_POSITIONS"
+  ]
+}

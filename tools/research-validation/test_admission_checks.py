@@ -4,9 +4,11 @@ from gate import validate_fixture_classes
 from reference_v1 import Oracle
 class GateChecks(unittest.TestCase):
  def test_future_registration_cannot_borrow_retained_admission(self):
-  with self.assertRaises(AssertionError):validate_fixture_classes('UNADMITTED_TEST_ID',{'retainedPhase7Scope':True},[])
+  with self.assertRaises(AssertionError):validate_fixture_classes('UNADMITTED_TEST_ID',{'retainedPhase7Scope':True,'executionFeatures':['MARKET_NEXT_OPEN']},[])
  def test_missing_break_even_or_no_signal_fixture_rejected(self):
-  with self.assertRaises(AssertionError):validate_fixture_classes('V1',{},[{'name':'profitable'},{'name':'losing'}])
+  with self.assertRaises(AssertionError):validate_fixture_classes('V1',{'executionFeatures':['MARKET_NEXT_OPEN']},[{'name':'profitable'},{'name':'losing'}])
+ def test_unsupported_feature_declaration_rejected(self):
+  with self.assertRaisesRegex(AssertionError,'Unsupported controlled execution features'):validate_fixture_classes('V1',{'executionFeatures':['PARTIAL_EXITS']},[])
  def test_canonical_dependency_rejected(self):
   with tempfile.TemporaryDirectory()as d:
    p=pathlib.Path(d);(p/'bad_oracle.py').write_text('import subprocess\n')
