@@ -1,0 +1,10 @@
+{
+  "package": "lightweight-charts",
+  "version": "4.2.0",
+  "source": "https://registry.npmjs.org/lightweight-charts/4.2.0",
+  "tarball": "https://registry.npmjs.org/lightweight-charts/-/lightweight-charts-4.2.0.tgz",
+  "tarballIntegrityVerified": "sha512-TRC61cI6bEKBEHcpqawL0KP8Rwos9b2OcdyeQ4Ri7Zybf8NvrRYmNcJV+2a2rMo7VZp1NhVWURuNEskjc+wm4A==",
+  "scriptSha256": "46fc69534ec098f095bbcd1d9a26d693d39a8b9eeff7343536765b3dd28c2bdf",
+  "licenseSha256": "70c9d5382506dd184465425c08a99ad9bd6d9ac1313c252968ba0b585e5ef823",
+  "reason": "Pin the existing research chart dependency locally; avoid external CDN blocking actual replay initialization. No version upgrade."
+}

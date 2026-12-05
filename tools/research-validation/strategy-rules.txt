@@ -23,3 +23,10 @@ authenticated backend; declare measured versus assumed execution inputs;
 bind actual source/input/configuration hashes. Failure or missing evidence blocks
 admission. Original inputs/rules are immutable. Do not accept profitability as
 validation. No V23 implementation is included.
+
+V1 activation is at closed-candle availability >=from; explicit replay activation
+indices suppress earlier setups while retaining prior indicator observations.
+Strategy Lab delegates activation to canonical from/to, without an extra bar-open
+index that would suppress a valid boundary signal. The five retained Phase7
+profile contracts use signalStartIndex0 and exact recorded settings; alternate
+activation conventions require their own independent validation.
