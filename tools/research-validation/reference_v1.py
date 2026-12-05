@@ -3,8 +3,6 @@ Confirmed 2-left/2-right M5 pivots; sweep close back inside; subsequent three-ba
 FVG; subsequent opposite-body engulf within4 bars; stop includes all setup lows;
 next-open engine handles fills. No optional filters admitted by this oracle.
 """
-import sys,pathlib
-sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'phase7-certification'))
 from reference.execution import replay,utc_ms,STEP
 class Oracle:
  def __init__(self,config):self.config=config;self.bars=[];self.high=None;self.low=None;self.setup=None;self.signals=[];self.segment=0;self.parents=[];self.bucket=[];self.bias=0;self.parent_high=None;self.parent_low=None
@@ -53,3 +51,5 @@ class Oracle:
 
 def run(request):
  c={**request['config']};c.pop('configuration',None);c.pop('signalStartIndex',None);oracle=Oracle(c);result=replay({'candles':request['candles'],**c},oracle.on_close);result['signals']=oracle.signals;return result
+
+def prepare(request):return Oracle(request["config"])

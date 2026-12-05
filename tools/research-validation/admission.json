@@ -28,20 +28,76 @@
     "../../Frontend/manual-replay/research-controlled.js": "0225e90b0eb3e9efe396c352195ab16ddddc2746f1e8ba18a76e0a48261e9049",
     "../../Frontend/manual-replay/research-eligibility.js": "b4a1583de7853f10423be8f4d56593581f62d9257024dce1069c5f4a85bec5f2",
     "strategy-rules.txt": "eaa1d069bc6b590ea6696b6585df71a708460679199aef54004677288a283277",
-    "reference_v1.py": "3d08bdb5bdb42f98575211af7b309c79c01f8f78ab3354d2f0086d206d4c9325",
-    "known-answers.json": "4b89d3dd2f386e0f4bc9963fd4fc2c88a07f678a9de5121b1390c07afe13914d",
+    "reference_v1.py": "24c76100bc0ba4105a1be32e31efb0064b4a0f849da16ef45ab3042d61ea0400",
+    "known-answers.json": "afd2a230e8e81cfcd1d7dccf6cbb8c37b7c76704358e57347a635b8b4935e520",
     "reference/signals.py": "ac4a64261d884ca84e5162a2ed10f1197e06fbacce7490c478258344204ba13b",
     "reference/aggregation.py": "c02e66388c7d17df4ae478749cb7f30b3afaad8f665f6323c58dc0391decc539",
     "reference/execution.py": "d07a987f1530537d6882bd1383e7bab6b8cbbf7ad788b65b25c04281a5c495e2",
     "reference/market.py": "fb3d932dc2f639f048989ba1bee252bac1062a75a8ae4d93be1ee8bbf8d90c40",
     "reference/__init__.py": "16bd95b4595043d8e45171975024cd27474674dc38388b92c648e55bf1133115",
-    "browser-gate.cjs": "70bcb5781ce7de8eda48ad54fb3ea79070bb8c47350581f04b2a3ac0ebcc3e3b",
-    "gate.py": "6ca95f79e3f1d88a77b1b1ba1f245dc10e8809bd3adb2ecd67b4243dce3abd73",
+    "browser-gate.cjs": "89ef12849cc1fee82d1bc2726ab1820476ee53df771f05a5d6374398ed03c999",
+    "gate.py": "c49d6f44d4b24d5f4b074ada40070da1285092e10b7ab0557c3424cf3536fd42",
     "../../Frontend/manual-replay/research-replay.js": "8ce94e0fb956ab3e980e4a7b7d22fa1593cbf78ddc659fb46b0c09a29c144e4e",
     "../../Frontend/manual-replay/research-integration.test.cjs": "d4c1d4392cccec46fac18b91ba23ebf5d11a46219388c7c9c54092ae1d1de471",
-    "../../Frontend/manual-replay/indicator-backtest-worker.js": "14d2ca92bb7c54ff5441d1b4b4a8db8d9caa23b4c898db8d8c46a6b370048920"
+    "../../Frontend/manual-replay/indicator-backtest-worker.js": "14d2ca92bb7c54ff5441d1b4b4a8db8d9caa23b4c898db8d8c46a6b370048920",
+    "reference_fixed.py": "c41d2dd552a013cb9c7aeee3057368b960d3c8c145a26db205518ddfc62f8843",
+    "admission_checks.py": "def5510117b77a808eb91bec0b122317f2cbf55b8ca116a4d4ec36736fe342e6",
+    "retained-V16.7.json": "22dd32664c32e2f03a8db552619c02981037d6a3e326be9561a572e6de890e04",
+    "retained-V16.9.json": "be8eb9fd0c3187544ebb2d651b13d86ca615043006c7ab8326ebf0cd86f2d19e",
+    "retained-V9.json": "b68337a3118f9e4d30e0e211ab7e3bd50643df6c351b030ff19a5a5a92f1e4e1",
+    "retained-V7.json": "1f8073950409a5389d098c8810f979f700d994253e33bd7141338566a373727a",
+    "retained-V18.json": "063d22f5829ebbf8ec415878a493fd6c17900ceb760c2db817e8a8b79f96ca79",
+    "test_admission_checks.py": "c92ad33035086a964d1109fc1189794af962e8dd7491f2b4b28042c7191cad4d",
+    "release_gate.py": "5757b5dfd8b152a8c8e8cda8d95406844e18fca617db4b31b80f8cafbf524c84",
+    "new-strategy-contract.template.json": "0e70c81add2ff8add8736fb077b27b5509ec66bf85edd4507d3d70d125b920a2",
+    "build_production_verification.py": "14815803c71745b1e842f4e1bab5468d26a9c0da38b271ac422c49550c5862b9",
+    "production-page.template.html": "bc1478296a26cd799c1bd5cd0c5e9808e90d218f2ad47065fdb7e8b24de3b4dd"
   },
   "newStrategies": "REJECT_UNTIL_SEPARATE_ORACLE_FIXTURES_APPLICATION_EVIDENCE_AND_EXPLICIT_VERSIONED_ADMISSION",
   "fullHistoricalCertification": "WITHHELD",
-  "liveExecution": "NOT_GRANTED"
+  "liveExecution": "NOT_GRANTED",
+  "strategyContracts": {
+    "V16.7": {
+      "symbol": "XAUUSD",
+      "oracleModule": "reference_fixed",
+      "fixtures": "retained-V16.7.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": true
+    },
+    "V16.9": {
+      "symbol": "XAUUSD",
+      "oracleModule": "reference_fixed",
+      "fixtures": "retained-V16.9.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": true
+    },
+    "V9": {
+      "symbol": "XAUUSD",
+      "oracleModule": "reference_fixed",
+      "fixtures": "retained-V9.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": true
+    },
+    "V7": {
+      "symbol": "XAUUSD",
+      "oracleModule": "reference_fixed",
+      "fixtures": "retained-V7.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": true
+    },
+    "V18": {
+      "symbol": "EURUSD",
+      "oracleModule": "reference_fixed",
+      "fixtures": "retained-V18.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": true
+    },
+    "V1": {
+      "symbol": "EURUSD",
+      "oracleModule": "reference_v1",
+      "fixtures": "known-answers.json",
+      "writtenRules": "strategy-rules.txt",
+      "retainedPhase7Scope": false
+    }
+  }
 }

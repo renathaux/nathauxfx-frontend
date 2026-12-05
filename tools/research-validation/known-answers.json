@@ -655,5 +655,100 @@
         }
       ]
     }
+  },
+  {
+    "name": "no-signal",
+    "request": {
+      "strategyId": "V1",
+      "symbol": "EURUSD",
+      "candles": [
+        {
+          "timestamp": "2025-07-01T00:00:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:05:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:10:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:15:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:20:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:25:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:30:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:35:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:40:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        },
+        {
+          "timestamp": "2025-07-01T00:45:00Z",
+          "open": 10,
+          "high": 11,
+          "low": 9,
+          "close": 10
+        }
+      ],
+      "config": {
+        "from": 1751329800000,
+        "to": 1751331000000,
+        "initialBalance": 10000,
+        "riskFraction": 0.01,
+        "cost": 0,
+        "configuration": {
+          "rr": 2
+        },
+        "terminalPolicy": "MARK_OPEN"
+      },
+      "dataset": {
+        "source": "SYNTHETIC_KNOWN_ANSWER",
+        "revision": "phase71-v1-controls"
+      }
+    },
+    "expectedEquity": 10000
   }
 ]
