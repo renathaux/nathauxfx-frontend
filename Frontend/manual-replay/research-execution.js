@@ -16,9 +16,10 @@ function create(options){
  let cash=c.initialBalance,position=null,pending=null,last=null,halted=false,uncertain=false,done=false,closedPeak=cash,closedDD=0,closedDDPct=0,markedPeak=cash,markedDD=0,markedDDPct=0,marked=cash;
  const trades=[],equity=[],rejected=[],events=[],ids=new Set();
  function sampleClosed(){closedPeak=Math.max(closedPeak,cash);closedDD=Math.max(closedDD,closedPeak-cash);closedDDPct=Math.max(closedDDPct,100*(closedPeak-cash)/closedPeak);}
- function mark(price,time){if(uncertain)return;marked=cash+(position?position.side*(price-position.entry)*position.quantity-position.exitFee:0);markedPeak=Math.max(markedPeak,marked);markedDD=Math.max(markedDD,markedPeak-marked);markedDDPct=Math.max(markedDDPct,100*(markedPeak-marked)/markedPeak);equity.push({time,closed:cash,marked});}
+ function mark(price,time){if(uncertain)return;marked=cash+(position?position.side*(price-position.entry)*position.quantity-position.exitFee:0);if(!finite(marked))throw Error('Nonfinite marked equity overflow');markedPeak=Math.max(markedPeak,marked);markedDD=Math.max(markedDD,markedPeak-marked);markedDDPct=Math.max(markedDDPct,100*(markedPeak-marked)/markedPeak);equity.push({time,closed:cash,marked});}
  function close(price,time,reason,precision){
   const p=position,grossPnl=p.side*(price-p.entry)*p.quantity,netPnl=grossPnl-p.entryFee-p.exitFee;
+  if(!finite(grossPnl)||!finite(netPnl)||!finite(cash+grossPnl-p.exitFee))throw Error('Nonfinite realized equity overflow');
   cash+=grossPnl-p.exitFee;sampleClosed();
   const row={...p,exitPrice:price,exitTime:time,reason,timePrecision:precision,grossPnl,netPnl,grossR:grossPnl/p.initialRiskCash,netR:netPnl/p.initialRiskCash,r:netPnl/p.initialRiskCash};trades.push(row);events.push({type:'EXIT',time,id:p.id,reason});position=null;if(cash<=0)halted=true;
  }
@@ -61,7 +62,7 @@ function create(options){
   if(a.minRiskDistance!==undefined&&distance<a.minRiskDistance-1e-12||a.maxRiskDistance!==undefined&&distance>a.maxRiskDistance+1e-12||a.minRiskToCost!==undefined&&distance<=c.cost*a.minRiskToCost){rejected.push({id:a.id,time:b.t,reason:'RISK_CONSTRAINT'});pending=null;return false;}
   const budget=cash*c.riskFraction,unrounded=budget/distance,quantity=c.quantityStep?Math.floor((unrounded+Number.EPSILON)/c.quantityStep)*c.quantityStep:unrounded;
   if(quantity<=0||c.minQuantity&&quantity<c.minQuantity){rejected.push({id:a.id,time:b.t,reason:'MIN_QUANTITY'});pending=null;return false;}
-  const fee=quantity*c.cost/2;cash-=fee;sampleClosed();
+  const fee=quantity*c.cost/2;if(!finite(quantity)||!finite(fee)||!finite(quantity*distance)||!finite(cash-fee))throw Error('Nonfinite position sizing overflow');cash-=fee;sampleClosed();
   position={...a,entry:price,entryTime:b.t,stop,target,quantity,initialRiskCash:quantity*distance,risk:distance,entryFee:fee,exitFee:fee,barsHeld:0,engineRevision:VERSION};pending=null;events.push({type:'ENTRY',id:a.id,time:b.t,price});
   if(unknownLimit){quarantine(b.t+STEP,'LIMIT_FILL_SEQUENCE_UNKNOWN');return false;}return true;
  }
