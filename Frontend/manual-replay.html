@@ -54,7 +54,7 @@
           <select id="chartTimeframe" aria-label="Chart timeframe"><option value="5m">5m</option><option value="15m">15m</option><option value="1h">1h</option></select>
           <span id="ohlc" class="ohlc">O — H — L — C —</span>
           <span id="priceChange" class="price-change">—</span>
-          <div class="replay-indicator-controls" role="group" aria-label="NathauxFX replay indicator"><button id="indicatorToggleBtn" class="indicator-toggle is-on" type="button" aria-pressed="true">NFX Signals ON</button><label class="indicator-rr-label" for="indicatorRr">RR</label><select id="indicatorRr" aria-label="Indicator risk reward"><option value="1.5">1.5R</option><option value="2" selected>2R</option><option value="3">3R</option></select><a class="button" href="/indicator-backtest.html" style="white-space:nowrap">Auto Backtest</a><span id="indicatorStatus" class="indicator-status" aria-live="polite">Waiting for replay…</span></div>
+          <div class="replay-indicator-controls" role="group" aria-label="NathauxFX replay indicator"><button id="indicatorToggleBtn" class="indicator-toggle is-on" type="button" aria-pressed="true">NFX Signals ON</button><label for="indicatorIntegrity">Engine</label><select id="indicatorIntegrity" aria-label="Indicator execution version"><option value="legacy">Legacy V1</option><option value="2">Integrity v2</option></select><label class="indicator-rr-label" for="indicatorRr">RR</label><select id="indicatorRr" aria-label="Indicator risk reward"><option value="1.5">1.5R</option><option value="2" selected>2R</option><option value="3">3R</option></select><a class="button" href="/indicator-backtest.html" style="white-space:nowrap">Auto Backtest</a><span id="indicatorStatus" class="indicator-status" aria-live="polite">Waiting for replay…</span></div>
           <span class="chart-type" title="Candlestick chart">▥ Candles</span>
           <button id="zoomOutBtn" class="icon-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
           <button id="zoomInBtn" class="icon-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
@@ -195,11 +195,12 @@
     src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"
   ></script>
   <script src="/manual-replay/manual-replay-navigation.js?v=1"></script>
-  <script src="/manual-replay/manual-replay-api.js?v=2"></script>
+  <script src="/manual-replay/manual-replay-api.js?v=3"></script>
   <script src="/manual-replay/manual-replay-position.js?v=5"></script>
   <script src="/manual-replay/manual-replay-live-chart.js?v=29"></script>
-  <script src="/manual-replay/manual-replay-indicator.js?v=3"></script>
-  <script src="/manual-replay/manual-replay.js?v=31"></script>
+  <script src="/manual-replay/historical-integrity.js?v=1"></script>
+  <script src="/manual-replay/manual-replay-indicator.js?v=6"></script>
+  <script src="/manual-replay/manual-replay.js?v=32"></script>
   <script src="/manual-replay/manual-replay-calendar.js?v=1"></script>
   <script src="/manual-replay/manual-replay-layout-editor.js?v=10"></script>
 </body>

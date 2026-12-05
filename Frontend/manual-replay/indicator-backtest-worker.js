@@ -1,6 +1,15 @@
 self.window=self;
-importScripts('/manual-replay/manual-replay-indicator.js?v=5');
+importScripts('/manual-replay/manual-replay-indicator.js?v=6');
+importScripts('/manual-replay/historical-integrity.js?v=1','/manual-replay/integrity-backtest.js?v=1');
 self.onmessage=({data})=>{try{
+ if(data.integrityVersion===2){
+  if(data.n22){self.postMessage(self.NathauxIntegrityBacktest.runV22(data));return;}
+  if(data.optimize||data.day)throw Error('Integrity v2 does not optimize strategies');
+  const calendar=self.NathauxHistoricalIntegrity.createCalendar(data.calendar);
+  const config={...(data.filters||{}),rr:data.rr,integrityVersion:2,classifyGap:calendar.classifyGap};
+  const result=self.NathauxReplayIndicator.create(config).sync(data.candles,{signalStartIndex:data.signalStartIndex});
+  self.postMessage({...result,variants:[],dataset:data.dataset||null,runMetadata:{engineRevision:'V1/integrity-2',codeRevision:data.codeRevision||null,start:data.start??null,end:data.end??null,signalStartIndex:data.signalStartIndex??0,cost:data.cost??0,riskFraction:data.risk??null,config:{...data.filters,rr:data.rr},executionPolicy:result.executionPolicy}});return;
+ }
  if(data.n22){self.postMessage(n22(data));return;}
  if(data.n21){self.postMessage(n21(data));return;}
  if(data.n20){self.postMessage(n20(data));return;}

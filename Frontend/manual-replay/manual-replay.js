@@ -56,7 +56,7 @@
     indicatorSnapshot: null,
   };
 
-  state.indicatorEngine = window.NathauxReplayIndicator?.create({ rr: state.indicatorRR }) || null;
+  state.indicatorEngine = createReplayIndicator();
 
   function notice(message, kind = '') {
     const node = $('notice');
@@ -880,6 +880,12 @@
     return { zones, details };
   }
 
+  function createReplayIndicator() {
+    const integrity = $('indicatorIntegrity')?.value === '2';
+    const calendar = window.NathauxHistoricalIntegrity?.createCalendar();
+    return window.NathauxReplayIndicator?.create({rr:state.indicatorRR,...(integrity?{integrityVersion:2,classifyGap:calendar?.classifyGap}:{})}) || null;
+  }
+
   function renderIndicatorStatus(snapshot = state.indicatorSnapshot) {
     const status = $('indicatorStatus');
     const button = $('indicatorToggleBtn');
@@ -899,7 +905,7 @@
       ? (setup.fvgIndex == null ? setup.side + ' sweep found · waiting for FVG' : setup.side + ' FVG found · waiting for engulfing')
       : latest ? latest.side + ' signal · ' + latest.rr.toFixed(1) + 'R target'
       : 'Waiting for liquidity sweep';
-    status.textContent = 'Signals ' + stats.signals + ' · ' + detail;
+    status.textContent = (snapshot.integrityVersion===2?'Integrity v2 · calendar UNVERIFIED · quarantined '+stats.quarantined+' · ':'Legacy · ') + 'Signals ' + stats.signals + ' · ' + detail;
   }
 
   function renderChart() {
@@ -1007,7 +1013,9 @@
       $('currentPrice').textContent = '—'; $('currentTime').textContent = 'No candle loaded'; $('ohlc').textContent = 'O — H — L — C —'; return;
     }
     $('currentPrice').textContent = price(c.close);
-    $('currentTime').textContent = new Date(c.timestamp).toLocaleString();
+    const closedMode = $('indicatorIntegrity')?.value === '2';
+    const periodMs = $('timeframe')?.value === '1h' ? 3600000 : $('timeframe')?.value === '15m' ? 900000 : 300000;
+    $('currentTime').textContent = closedMode ? 'Closed at ' + new Date(Date.parse(c.timestamp)+periodMs).toLocaleString() : new Date(c.timestamp).toLocaleString();
     $('ohlc').textContent = `O ${price(c.open)}  H ${price(c.high)}  L ${price(c.low)}  C ${price(c.close)}`;
     const change = Number(c.close) - Number(c.open);
     const changeNode = $('priceChange');
@@ -1061,6 +1069,8 @@
         symbol: requestedSymbol,
         timeframe: requestedTimeframe,
         start: historyStart,
+        evaluationStart: start,
+        clampWarmup: true,
         end,
       });
       if (requestId !== state.loadRequestId) return;
@@ -1077,6 +1087,8 @@
       }
 
       state.candles = result.candles;
+      state.datasetRevision = result.dataset?.revision || null;
+      state.warmupAvailability = result.warmup || null;
       state.indicatorEngine?.reset?.();
       state.indicatorSnapshot = null;
       state.initialIndex = replayStartIndex;
@@ -1101,7 +1113,9 @@
       $('chartTitle').title = `${result.symbol} • ${result.timeframe} • Manual Replay`;
       $('chartMeta').textContent =
         `${contextCount.toLocaleString()} history candles before your start • ` +
-        `${replayCount.toLocaleString()} replay candles • future candles hidden`;
+        `${replayCount.toLocaleString()} replay candles • future candles hidden` +
+        (result.warmup?.clamped ? " • context clamped to archive inception" : "") +
+        (result.dataset?.revision ? " • " + result.dataset.revision : "");
 
       setChartLoading(false);
       notice('');
@@ -1442,9 +1456,12 @@
     renderAll();
     renderIndicatorStatus();
   });
+  $('indicatorIntegrity')?.addEventListener('change', () => {
+    state.indicatorEngine = createReplayIndicator(); state.indicatorSnapshot=null; renderAll();
+  });
   $('indicatorRr')?.addEventListener('change', () => {
     state.indicatorRR = Number($('indicatorRr').value) || 2;
-    state.indicatorEngine = window.NathauxReplayIndicator?.create({ rr: state.indicatorRR }) || null;
+    state.indicatorEngine = createReplayIndicator();
     state.indicatorSnapshot = null;
     renderAll();
   });
