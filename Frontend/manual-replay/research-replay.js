@@ -41,7 +41,7 @@
    return cached;
   }
   function checkpoint(){if(!cached)throw Error('No revealed research state');return {schema:'research-replay-event-state/1',engineVersion:'research-execution/4-exact-boundaries',candles:revealed,settings:savedSettings};}
-  function restore(raw){const c=JSON.parse(JSON.stringify(raw));if(c.schema!=='research-replay-event-state/1'||c.engineVersion!=='research-execution/4-exact-boundaries'||!Array.isArray(c.candles)||!c.candles.length||c.settings?.endIndex!==c.candles.length-1)throw Error('Invalid research checkpoint');reset();return sync(c.candles,c.settings);}
+  function restore(raw){const c=JSON.parse(JSON.stringify(raw));if(c.schema!=='research-replay-event-state/1'||c.engineVersion!=='research-execution/4-exact-boundaries'||!Array.isArray(c.candles)||!c.candles.length||c.settings?.endIndex!==c.candles.length-1)throw Error('Invalid research checkpoint');options={...options,to:c.settings.to,initialBalance:c.settings.initialBalance,riskFraction:c.settings.riskFraction,cost:c.settings.cost,rr:c.settings.rr,symbol:c.settings.symbol,dataset:c.settings.dataset,calendar:c.settings.calendar};reset();return sync(c.candles,c.settings);}
   return {sync,reset,snapshot:()=>cached,checkpoint,restore};
  }
  return {create};

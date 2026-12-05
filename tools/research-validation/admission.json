@@ -37,7 +37,7 @@
     "reference/__init__.py": "16bd95b4595043d8e45171975024cd27474674dc38388b92c648e55bf1133115",
     "browser-gate.cjs": "70bcb5781ce7de8eda48ad54fb3ea79070bb8c47350581f04b2a3ac0ebcc3e3b",
     "gate.py": "6ca95f79e3f1d88a77b1b1ba1f245dc10e8809bd3adb2ecd67b4243dce3abd73",
-    "../../Frontend/manual-replay/research-replay.js": "4de6dddc7cc60b2b323706014571b70ebe8211557e2977bfb79ea9bf4f1da934",
+    "../../Frontend/manual-replay/research-replay.js": "8ce94e0fb956ab3e980e4a7b7d22fa1593cbf78ddc659fb46b0c09a29c144e4e",
     "../../Frontend/manual-replay/research-integration.test.cjs": "d4c1d4392cccec46fac18b91ba23ebf5d11a46219388c7c9c54092ae1d1de471",
     "../../Frontend/manual-replay/indicator-backtest-worker.js": "14d2ca92bb7c54ff5441d1b4b4a8db8d9caa23b4c898db8d8c46a6b370048920"
   },
