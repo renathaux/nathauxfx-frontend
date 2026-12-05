@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SYMBOLS = ['EURUSD', 'XAUUSD'];
@@ -119,41 +120,103 @@ function updateManifestMonth(manifest, symbol, month, candles) {
   symbolState.months = [...new Set([...(symbolState.months || []), month])].sort();
 }
 
-async function writeMonth(manifest, symbol, month, incoming, rangeStart, rangeEnd) {
-  const directory = path.join(REPLAY_ROOT, symbol);
-  const filePath = path.join(directory, `${month}.json`);
-  await fs.mkdir(directory, { recursive: true });
+// The scheduled updater never promotes corrections. Existing active archives are
+// immutable, including formatting. Review and explicit promotion are required
+// before a staged revision can become an active research dataset.
+function strictCandles(rows) {
+  if (!Array.isArray(rows)) throw new Error('Replay candles must be an array');
+  const seen = new Set();
+  return rows.map((row, index) => {
+    const raw = row?.timestamp;
+    const time = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(raw) ? Date.parse(raw) : NaN;
+    if (!Number.isFinite(time) || new Date(time).toISOString() !== raw.replace(/Z$/, raw.includes('.') ? 'Z' : '.000Z')) throw new Error(`Invalid timestamp at row ${index + 1}`);
+    if (time % 300000) throw new Error(`Timestamp off M5 grid at row ${index + 1}`);
+    if (seen.has(time)) throw new Error(`Duplicate timestamp at row ${index + 1}: ${raw}`);
+    seen.add(time);
+    if (![row.open, row.high, row.low, row.close].every(v => typeof v === 'number' && Number.isFinite(v) && v > 0) || row.high < Math.max(row.open, row.close) || row.low > Math.min(row.open, row.close) || row.low > row.high) throw new Error(`Invalid OHLC at row ${index + 1}`);
+    if (typeof row.volume !== 'number' || !Number.isFinite(row.volume) || row.volume < 0) throw new Error(`Invalid volume at row ${index + 1}`);
+    return { timestamp: new Date(time).toISOString(), open: row.open, high: row.high, low: row.low, close: row.close, volume: row.volume };
+  }).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+}
 
-  const existing = await loadJson(filePath, null);
-  const combined = canonicalCandles(
-    [
-      ...(Array.isArray(existing?.candles) ? existing.candles : []),
-      ...(incoming || []),
-    ],
-    rangeStart.getTime(),
-    rangeEnd.getTime(),
-  );
+const checksum = bytes => createHash('sha256').update(bytes).digest('hex');
 
-  if (!combined.length) return { changed: false, count: 0 };
+// Publish complete bytes atomically and exclusively: link cannot replace an
+// existing destination. Temporary files use exclusive creation as well.
+async function createImmutable(filePath, bytes) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const temporary = path.join(path.dirname(filePath), `.${randomUUID()}.tmp`);
+  try {
+    await fs.writeFile(temporary, bytes, { flag: 'wx' });
+    try {
+      await fs.link(temporary, filePath);
+      return true;
+    } catch (error) {
+      if (error.code === 'EEXIST') return false;
+      throw error;
+    }
+  } finally {
+    await fs.unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  }
+}
 
+async function writeMonth(manifest, symbol, month, incoming, rangeStart, rangeEnd, { replayRoot = REPLAY_ROOT } = {}) {
+  if (!SYMBOLS.includes(symbol) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Invalid replay archive identity');
+  const startMs = rangeStart?.getTime();
+  const endMs = rangeEnd?.getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('Invalid replay update range');
+  const rows = strictCandles(incoming);
+  if (rows.some(row => monthKey(new Date(row.timestamp)) !== month || Date.parse(row.timestamp) < startMs || Date.parse(row.timestamp) >= endMs)) throw new Error('Incoming timestamp outside archive month/range');
+  const filePath = path.join(replayRoot, symbol, `${month}.json`);
+  let previousBytes;
+  try { previousBytes = await fs.readFile(filePath); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  let existing = null;
+  let active = [];
+  if (previousBytes) {
+    existing = JSON.parse(previousBytes);
+    if (existing.version !== 1 || existing.symbol !== symbol || existing.month !== month || existing.timeframe !== TIMEFRAME || existing.source !== SOURCE) throw new Error('Existing archive identity/source mismatch');
+    active = strictCandles(existing.candles);
+    if (!active.length || active.some(row => monthKey(new Date(row.timestamp)) !== month) || existing.count !== active.length || existing.first_timestamp !== active[0].timestamp || existing.last_timestamp !== active.at(-1).timestamp) throw new Error('Existing archive metadata mismatch');
+  }
+  const activeByTime = new Map(active.map(row => [row.timestamp, row]));
+  const byTime = new Map(activeByTime);
+  for (const row of rows) byTime.set(row.timestamp, row);
+  const combined = [...byTime.values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  if (!combined.length) return { changed: false, count: 0, promoted: false, candidatePath: null };
   const payload = {
-    version: 1,
-    symbol,
-    timeframe: TIMEFRAME,
-    month,
-    source: SOURCE,
-    first_timestamp: combined[0].timestamp,
-    last_timestamp: combined[combined.length - 1].timestamp,
-    count: combined.length,
-    candles: combined,
+    version: 1, symbol, timeframe: TIMEFRAME, month, source: SOURCE,
+    first_timestamp: combined[0].timestamp, last_timestamp: combined.at(-1).timestamp,
+    count: combined.length, candles: combined,
   };
-  const next = JSON.stringify(payload);
-  const previous = existing ? JSON.stringify(existing) : null;
-  const changed = previous !== next;
-
-  if (changed) await fs.writeFile(filePath, next);
-  updateManifestMonth(manifest, symbol, month, combined);
-  return { changed, count: combined.length };
+  if (!existing) {
+    if (await createImmutable(filePath, Buffer.from(JSON.stringify(payload)))) {
+      updateManifestMonth(manifest, symbol, month, combined);
+      return { changed: true, count: combined.length, promoted: true, candidatePath: null };
+    }
+    // Another writer published first; re-read its complete immutable bytes and
+    // stage this writer's differing observations instead of replacing them.
+    return writeMonth(manifest, symbol, month, rows, rangeStart, rangeEnd, { replayRoot });
+  }
+  updateManifestMonth(manifest, symbol, month, active);
+  if (JSON.stringify(active) === JSON.stringify(combined)) return { changed: false, count: active.length, promoted: false, candidatePath: null };
+  const candidate = {
+    ...payload,
+    provenance: { source: SOURCE, priceSide: 'UNKNOWN', account: 'UNKNOWN', conversionIdentity: 'UNKNOWN' },
+    correction: {
+      parentSha256: checksum(previousBytes),
+      parentPath: `${symbol}/${month}.json`,
+      mode: 'MERGE_OBSERVATIONS_NO_DELETIONS',
+      requiresExplicitPromotion: true,
+      addedCount: combined.filter(row => !activeByTime.has(row.timestamp)).length,
+      correctedCount: active.filter(row => JSON.stringify(row) !== JSON.stringify(byTime.get(row.timestamp))).length,
+    },
+  };
+  const bytes = Buffer.from(JSON.stringify(candidate));
+  const candidateChecksum = checksum(bytes);
+  const candidatePath = path.join(replayRoot, 'revisions', symbol, month, `${candidateChecksum}.json`);
+  const changed = await createImmutable(candidatePath, bytes);
+  if (!changed && !(await fs.readFile(candidatePath)).equals(bytes)) throw new Error('Candidate checksum collision or corrupt revision; refusing overwrite');
+  return { changed, count: active.length, candidateCount: combined.length, promoted: false, candidatePath, candidateChecksum };
 }
 
 async function fetchWindow({ apiBase, symbol, days, end, attempts = 4 }) {
@@ -232,16 +295,15 @@ async function updateOneMonth({ manifest, apiBase, symbol, start, end }) {
       days,
       end: chunkEnd,
     });
-    rows.push(...canonicalCandles(
-      chunkRows,
-      chunkStart.getTime(),
-      chunkEnd.getTime(),
-    ));
+    rows.push(...strictCandles(chunkRows).filter(row => {
+      const time = Date.parse(row.timestamp);
+      return time >= chunkStart.getTime() && time < chunkEnd.getTime();
+    }));
     chunkStart = chunkEnd;
     if (chunkStart < end) await sleep(2000);
   }
 
-  const candles = canonicalCandles(rows, start.getTime(), end.getTime());
+  const candles = strictCandles(rows);
   const result = await writeMonth(
     manifest,
     symbol,
@@ -251,7 +313,7 @@ async function updateOneMonth({ manifest, apiBase, symbol, start, end }) {
     addMonths(start, 1),
   );
   console.log(
-    `${symbol} ${month}: ${result.count} candles${result.changed ? ' (updated)' : ' (unchanged)'}`
+    `${symbol} ${month}: ${result.count} active candles${result.candidatePath ? `; candidate ${result.candidateChecksum} requires explicit promotion` : result.changed ? ' (created)' : ' (unchanged)'}`
   );
   return result;
 }
@@ -404,4 +466,5 @@ export {
   monthSequence,
   normalizeCandle,
   requestedDays,
+  writeMonth,
 };
