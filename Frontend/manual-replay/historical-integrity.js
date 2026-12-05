@@ -56,4 +56,5 @@
   });
  }
  root.NathauxHistoricalIntegrity={version:2,STEP,parseUTCDate,validate,aggregate,createCalendar,series,atrDefinition:'TR14: first-TR seed, alpha=1/14; prior close carried across verified closures',averageRangeName:'Mean high-low range (not ATR)'};
-})(typeof window!=='undefined'?window:self);
+ if(typeof module==='object'&&module.exports)module.exports=root.NathauxHistoricalIntegrity;
+})(typeof window!=='undefined'?window:typeof self!=='undefined'?self:globalThis);

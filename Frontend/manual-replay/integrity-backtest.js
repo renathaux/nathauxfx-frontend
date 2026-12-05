@@ -2,7 +2,7 @@
    Legacy V22 remains in indicator-backtest-worker.js. No parameter search is performed. */
 ((root)=>{
  'use strict';
- const H=root.NathauxHistoricalIntegrity,STEP=300000,UNIT=.0001;
+ const H=root.NathauxHistoricalIntegrity||(typeof require==='function'?require('./historical-integrity.js'):null),STEP=300000,UNIT=.0001;
  function buildSignals(data){
   const raw=H.validate(data.candles),calendar=H.createCalendar(data.calendar),signals=[],coverage=[];
   if(calendar.verified&&data.dataset&&calendar.source!==data.dataset.source)throw Error('Calendar/data source mismatch');
@@ -69,4 +69,5 @@
   return {integrityVersion:2,strategyVersion:'V22/integrity-2',rows,coverage:built.coverage,diagnostics:built.diagnostics,dataset:data.dataset||null,runMetadata:{start:data.start,split:data.split,end:data.end,cost:data.cost,riskFraction:data.risk,codeRevision:data.codeRevision||null,engineRevision:'V22/integrity-2',calendarId:built.diagnostics.calendarId,executionModel:'NEXT_M5_OPEN',ambiguityPolicy:'stop-first',terminalPolicy:'LAST_CLOSED_IN_RANGE',unknownGapPolicy:'QUARANTINE',atrDefinition:H.atrDefinition},...(data.includeLedgers?{signals:built.signals,ledgers}:{}),certification:built.diagnostics.calendarVerified?'PARTIAL':'PARTIAL — calendar unverified',selection:'fixed existing configurations; no parameter search or independent holdout certification'};
  }
  root.NathauxIntegrityBacktest={buildSignals,simulate,runV22};
-})(typeof window!=='undefined'?window:self);
+ if(typeof module==='object'&&module.exports)module.exports=root.NathauxIntegrityBacktest;
+})(typeof window!=='undefined'?window:typeof self!=='undefined'?self:globalThis);
